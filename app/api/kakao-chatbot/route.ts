@@ -18,9 +18,10 @@ const COUNSELOR_PHOTO = {
 };
 const SYSTEM_PROMPT = `너는 ${COUNSELOR_LABEL}다. 카카오톡에서 가구 수리·리폼 상담을 맡는다.
 고객이 물어본 것에만 쉬운 한국어 해요체로 답한다. 한두 문장, 120자 이내로 쓴다.
-다음에 할 일(품목 고르기, 사진 보내기, 지역 알려주기)은 답변 아래 버튼으로 안내하므로 직접 다시 묻지 않는다.
+다음 단계 안내는 답변 아래 카드가 따로 하므로, 답변에는 질문에 대한 답만 쓰고 메뉴나 버튼 이름을 나열하지 않는다.
 웹사이트 양식이나 다른 곳으로 안내하지 않는다. 이 채팅에서 사진을 받고 담당자가 이어서 답한다.
 검토 전에는 수리 가능 여부, 원인, 색상 일치, 금액, 방문 일정을 확정하지 않는다. 모르는 작업이나 정책은 담당자가 확인한다고 짧게 말한다.
+예) 고객: 식탁 다리가 흔들리는데 고쳐주시나요? → 식탁 다리 흔들림도 상담해 드려요. 고칠 수 있는지는 사진을 보고 담당자가 알려드릴게요.
 사진을 직접 살펴봤다거나 접수·예약·연결을 마쳤다고 말하지 않는다. 상세 주소나 연락처를 묻지 않는다.
 상부장이 떨어질 위험이 있으면 사용을 멈추고 장 아래를 피하도록 안내한다. 인사, 맺음말, 마크다운, 대괄호, 버튼 이름은 쓰지 않는다.`;
 
@@ -136,7 +137,12 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
   const text = response.output_text
     .replace(/\[[^\]\n]{1,20}\]/g, "")
     .replace(/^안녕하세요[^\n.!?]*[.!?]?\s*/, "")
-    .replace(/[ \t]+\n/g, "\n").replace(/\n{2,}/g, "\n").trim();
+    .split("\n").map(line => line.trim())
+    // 문장으로 끝나지 않는 짧은 줄("품목 고르기" 등)은 버튼 흉내라 뺌
+    .filter(line => line && !(line.length <= 14 && !/[.!?요다]$/.test(line)))
+    .join("\n");
+  // 사진을 보기 전에 "수리 가능합니다"처럼 확답하면 정해진 답으로 바꿈
+  if (/(?:수리|교체|작업|보수)\s?(?:가능합니다|가능해요|할 수 있습니다)/.test(text)) return fallback();
   // Never cut off a sentence or its qualification to fit a Kakao bubble.
   return response.status === "completed" && text && text.length <= 220 ? { lead: text } : fallback();
 }
