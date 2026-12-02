@@ -3,7 +3,7 @@ import { SITE_URL } from "@/lib/landing-seo";
 import { services } from "@/lib/consultation-services";
 import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, rememberQuestion, saveConversation, type Conversation, type SkillRequest } from "./conversation";
 import { readPhoneNumber, submitIntake } from "./intake";
-import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, itemLabel, nextStep, PHONE_NUMBER, photoReadLead, stepView, type Choice, type Reply } from "./replies";
+import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, itemName, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, stepView, type Choice, type Reply } from "./replies";
 import { readPhotos } from "./vision";
 
 export const runtime = "nodejs";
@@ -20,8 +20,8 @@ const COUNSELOR_PHOTO = {
   altText: COUNSELOR_LABEL,
 };
 const SYSTEM_PROMPT = `너는 ${COUNSELOR_LABEL}다. 카카오톡에서 가구 수리·리폼 상담을 맡는다.
-고객이 물어본 것에만 쉬운 한국어 해요체로 답한다. 한두 문장, 120자 이내로 쓴다.
-다음 단계 안내는 답변 아래 카드가 따로 하므로, 답변에는 질문에 대한 답만 쓰고 메뉴나 버튼 이름을 나열하지 않는다.
+고객이 물어본 것에만 쉬운 한국어 해요체로 답한다. 모든 문장은 '요'로 끝내고 '-습니다/-ㅂ니다'는 쓰지 않는다. 한두 문장, 120자 이내로 쓴다.
+다음 단계 안내는 답변 아래 카드가 따로 하므로, 답변에는 질문에 대한 답만 쓴다. 사진을 보내 달라, 품목·지역을 골라 달라, 준비되면 알려 달라처럼 고객에게 할 일을 시키지 않고, 메뉴나 버튼 이름을 나열하지 않는다.
 웹사이트 양식이나 다른 곳으로 안내하지 않는다. 이 채팅에서 사진을 받고 담당자가 이어서 답한다.
 검토 전에는 수리 가능 여부, 원인, 색상 일치, 금액, 방문 일정을 확정하지 않는다. 모르는 작업이나 정책은 담당자가 확인한다고 짧게 말한다.
 예) 고객: 식탁 다리가 흔들리는데 고쳐주시나요? → 식탁 다리 흔들림도 상담해 드려요. 고칠 수 있는지는 사진을 보고 담당자가 알려드릴게요.
@@ -160,11 +160,11 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
   signal.throwIfAborted();
   const openai = new OpenAI({ apiKey, maxRetries: 0, timeout: AI_RESPONSE_TIMEOUT_MS });
   const known = [
-    c.service && `상담 품목: ${itemLabel(c.service)}`,
+    c.service && `상담 품목: ${itemName(c)}`,
     c.service && c.service !== "other" && `품목 안내: ${services[c.service].overview} ${services[c.service].cost}`,
     c.areaLabel && `지역: ${c.areaLabel}`,
     c.photos > 0 && `사진 ${c.photos}장 받음`,
-    c.noPhoto && "지금 사진을 준비하기 어려움",
+    c.noPhoto && "고객은 사진이 없음 — 사진 이야기를 하지 말 것",
   ].filter(Boolean).join(", ");
   const response = await openai.responses.create({
     model: "gpt-4.1-mini",
@@ -181,9 +181,10 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
     .filter(line => line && !(line.length <= 14 && !/[.!?요다]$/.test(line)))
     .join("\n");
   // 사진을 보기 전에 "수리 가능합니다"처럼 확답하면 정해진 답으로 바꿈
-  if (/(?:수리|교체|작업|보수)\s?(?:가능합니다|가능해요|할 수 있습니다)/.test(text)) return fallback();
+  if (/(?:수리|교체|작업|보수)\s?(?:가능합니다|가능해요|할 수 있습니다)/.test(text)) return fallback(c);
+  const answer = politeAnswer(text, c);
   // Never cut off a sentence or its qualification to fit a Kakao bubble.
-  return response.status === "completed" && text && text.length <= 220 ? { lead: text } : fallback();
+  return response.status === "completed" && answer && answer.length <= 220 ? { lead: answer } : fallback(c);
 }
 
 export async function POST(request: Request) {
@@ -218,7 +219,7 @@ export async function POST(request: Request) {
       return answerWithPhotoRead(callbackUrl, photoUrls, direct.lead ?? "사진 잘 받았어요 👍", c, userId, firstTurn, apiKey);
     }
     if (direct) return respond(direct, c, userId, firstTurn);
-    if (!apiKey) return respond(fallback(), c, userId, firstTurn);
+    if (!apiKey) return respond(fallback(c), c, userId, firstTurn);
 
     const signal = AbortSignal.timeout(AI_RESPONSE_TIMEOUT_MS);
     const deadline = new Promise<never>((_, reject) => {
@@ -227,6 +228,6 @@ export async function POST(request: Request) {
     return respond(await Promise.race([askAI(utterance, c, apiKey, signal), deadline]), c, userId, firstTurn);
   } catch (error) {
     console.error("KAKAO_CHATBOT_ERROR", { reason: error instanceof Error ? error.name : "UnknownError" });
-    return respond(fallback(), c, userId, firstTurn);
+    return respond(fallback(c), c, userId, firstTurn);
   }
 }

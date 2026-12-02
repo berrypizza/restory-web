@@ -24,6 +24,8 @@ export type Item = Service | "other";
 export type Step = "item" | "photo" | "area" | "confirm" | "phone" | "done";
 export type Conversation = {
   service: Item | null;
+  /** 목록에 없는 가구를 말했을 때 그 이름 (예: 식탁) — 기타 가구로 접수 */
+  otherLabel: string | null;
   area: "metro" | "other" | "unknown" | null;
   areaLabel: string | null;
   photos: number;
@@ -39,7 +41,7 @@ export type Conversation = {
 };
 
 export function newConversation(): Conversation {
-  return { service: null, area: null, areaLabel: null, photos: 0, noPhoto: false, photoUrls: [], note: null, questions: [],
+  return { service: null, otherLabel: null, area: null, areaLabel: null, photos: 0, noPhoto: false, photoUrls: [], note: null, questions: [],
     phoneAsked: false, submitted: false, intakeId: null, lastStep: null, updatedAt: 0 };
 }
 
@@ -71,7 +73,7 @@ function normalize(value: unknown): unknown {
     return v;
   };
   return {
-    service: nullable(raw.service), area: nullable(raw.area), areaLabel: nullable(raw.areaLabel),
+    service: nullable(raw.service), otherLabel: nullable(raw.otherLabel) ?? null, area: nullable(raw.area), areaLabel: nullable(raw.areaLabel),
     photos: num(raw.photos), noPhoto: bool(raw.noPhoto), lastStep: nullable(raw.lastStep), updatedAt: num(raw.updatedAt),
     // 예전 형식으로 저장된 상태도 이어지도록 새 칸은 기본값으로 채움
     photoUrls: list(raw.photoUrls), note: nullable(raw.note) ?? null, questions: list(raw.questions),
@@ -85,6 +87,7 @@ function isRecent(value: unknown): value is Conversation {
   return typeof data.updatedAt === "number" && data.updatedAt <= Date.now()
     && Date.now() - data.updatedAt < SESSION_TTL_MS
     && (data.service === null || isItem(data.service))
+    && (data.otherLabel === null || (typeof data.otherLabel === "string" && data.otherLabel.length <= 12))
     && (data.area === null || data.area === "metro" || data.area === "other" || data.area === "unknown")
     && (data.areaLabel === null || (typeof data.areaLabel === "string" && data.areaLabel.length <= 20))
     && typeof data.photos === "number" && Number.isInteger(data.photos) && data.photos >= 0 && data.photos < 100
@@ -128,8 +131,8 @@ export async function readConversation(userId: string | null, buttonContext: unk
   const candidates = [normalize(buttonContext), userId ? sessions.get(userId) : undefined, normalize(stored)].filter(isRecent);
   const latest = candidates.sort((a, b) => b.updatedAt - a.updatedAt)[0];
   if (!latest) return newConversation();
-  const { service, area, areaLabel, photos, noPhoto, photoUrls, note, questions, phoneAsked, submitted, intakeId, lastStep, updatedAt } = latest;
-  return { service, area, areaLabel, photos, noPhoto, photoUrls: [...photoUrls], note, questions: [...questions], phoneAsked, submitted, intakeId, lastStep, updatedAt };
+  const { service, otherLabel, area, areaLabel, photos, noPhoto, photoUrls, note, questions, phoneAsked, submitted, intakeId, lastStep, updatedAt } = latest;
+  return { service, otherLabel, area, areaLabel, photos, noPhoto, photoUrls: [...photoUrls], note, questions: [...questions], phoneAsked, submitted, intakeId, lastStep, updatedAt };
 }
 
 export function saveConversation(userId: string | null, context: Conversation) {

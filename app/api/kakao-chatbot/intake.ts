@@ -85,6 +85,7 @@ export async function submitIntake(c: Conversation, phone: string, deadline: num
   const missing = Math.max(0, Math.min(c.photos, MAX_INTAKE_PHOTOS) - photos.length);
   const notes = [
     "카카오톡 챗봇 상담으로 접수",
+    c.service === "other" && c.otherLabel ? `가구 종류: ${c.otherLabel} (고객이 말한 이름)` : "",
     c.photos ? `고객이 보낸 사진 ${c.photos}장` : c.noPhoto ? "사진 없음 (고객이 사진 준비가 어렵다고 함)" : "",
     missing ? `사진 ${missing}장은 불러오지 못했어요 — 카카오톡 채팅에서 확인해 주세요.` : "",
     c.note ? `사진 판독 참고: ${c.note}` : "",
