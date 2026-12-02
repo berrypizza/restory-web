@@ -1,112 +1,174 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { SITE_URL } from "@/lib/landing-seo";
-import { hasAttachedPhoto, newConversation, readConversation, saveConversation, type Conversation, type SkillRequest } from "./conversation";
-import { answerTurn, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, type Reply } from "./replies";
-import { INTAKE_LABEL, services } from "@/lib/consultation-services";
+import { services } from "@/lib/consultation-services";
+import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, saveConversation, type Conversation, type SkillRequest } from "./conversation";
+import { answerTurn, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, itemLabel, nextStep, photoReadLead, stepView, type Reply } from "./replies";
+import { readPhotos } from "./vision";
 
 export const runtime = "nodejs";
-export const maxDuration = 5;
+// 카카오에는 5초 안에 답함. 사진 판독은 응답 뒤 콜백으로 이어서 보내므로 함수 시간은 넉넉히 둠
+export const maxDuration = 30;
+const PHOTO_WAIT_TEXT = "확인하고 있어요 😊 잠시만 기다려 주세요.";
 
-const AI_RESPONSE_TIMEOUT_MS = 1800;
+// 카카오는 5초 안에 답이 없으면 실패로 봄 — AI 답변은 3초까지만 기다리고 정해진 답으로 넘어감
+const AI_RESPONSE_TIMEOUT_MS = 3000;
 const COUNSELOR_PHOTO = {
   imageUrl: new URL("/images/ritori-counselor.png", SITE_URL).href,
   altText: COUNSELOR_LABEL,
 };
-const SYSTEM_PROMPT = `너는 ${COUNSELOR_LABEL}다. 가구 수리·리폼 상담을 맡는다.
-고객이 물어본 것부터 쉬운 한국어 해요체로 답한다. 두세 문장, 180자 이내로 쓴다.
-접수 양식과 상담원 연결은 답변 아래 버튼에서 안내하므로 질문에 대한 답만 쓴다.
-이미 알려준 지역이나 보낸 사진을 다시 요구하지 않는다. 사진이 없으면 글로도 상담할 수 있다.
-검토 전에는 수리 가능 여부, 원인, 색상 일치, 금액, 방문 일정을 확정하지 않는다. 모르는 작업이나 정책은 상담원이 확인하도록 안내한다.
-사진을 직접 살펴봤다거나 접수·예약·연결을 마쳤다고 말하지 않는다. 채팅에 상세 주소나 연락처를 요청하지 않는다.
-상부장이 떨어질 위험이 있으면 사용을 멈추고 안전한 거리를 두도록 안내한다. 인사나 상투적인 맺음말, 마크다운은 생략한다.`;
+const SYSTEM_PROMPT = `너는 ${COUNSELOR_LABEL}다. 카카오톡에서 가구 수리·리폼 상담을 맡는다.
+고객이 물어본 것에만 쉬운 한국어 해요체로 답한다. 한두 문장, 120자 이내로 쓴다.
+다음에 할 일(품목 고르기, 사진 보내기, 지역 알려주기)은 답변 아래 버튼으로 안내하므로 직접 다시 묻지 않는다.
+웹사이트 양식이나 다른 곳으로 안내하지 않는다. 이 채팅에서 사진을 받고 담당자가 이어서 답한다.
+검토 전에는 수리 가능 여부, 원인, 색상 일치, 금액, 방문 일정을 확정하지 않는다. 모르는 작업이나 정책은 담당자가 확인한다고 짧게 말한다.
+사진을 직접 살펴봤다거나 접수·예약·연결을 마쳤다고 말하지 않는다. 상세 주소나 연락처를 묻지 않는다.
+상부장이 떨어질 위험이 있으면 사용을 멈추고 장 아래를 피하도록 안내한다. 인사, 맺음말, 마크다운은 쓰지 않는다.`;
 
-function respond(reply: Reply, context: Conversation, firstTurn: boolean) {
-  const intakeUrl = new URL("/request", SITE_URL);
-  if (context.service) intakeUrl.searchParams.set("service", context.service);
+type Output = Record<string, unknown>;
 
-  const intake = { label: INTAKE_LABEL, action: "webLink", webLinkUrl: intakeUrl.href };
-  const operator = { label: "상담원 연결", action: "operator" };
-  const showIntake = !context.submitted || reply.firstButton === "intake";
-  const buttons = showIntake ? [intake, operator] : [operator];
-  if (showIntake && reply.firstButton === "operator") buttons.reverse();
-  const title = firstTurn ? COUNSELOR_GREETING : reply.title;
-  const answer = reply.title && reply.title !== title ? `${reply.title}\n${reply.text}` : reply.text;
-  const introduceForm = showIntake && firstTurn && !reply.firstButton;
-  const description = introduceForm
-    ? `${answer}\n\n‘${INTAKE_LABEL}’로 신청하시면 담당자가 연락드려요.`
-    : answer;
-  const quickReplies = reply.choices?.map(([label, messageText]) => ({
-    label, action: "message", messageText, extra: { consultation: context },
-  }));
-  const card = { title, description, buttons, buttonLayout: "horizontal" };
-  let outputs;
-  if (title !== COUNSELOR_GREETING) {
-    outputs = [{ textCard: card }];
-  } else if (description.length <= 230) {
-    outputs = [{ basicCard: { ...card, thumbnail: { ...COUNSELOR_PHOTO, fixedRatio: true } } }];
-  } else {
-    // Kakao limits the image card description to 230 characters.
-    outputs = [{ simpleImage: COUNSELOR_PHOTO }, { textCard: card }];
-  }
-
-  return NextResponse.json({
-    version: "2.0",
-    template: {
-      outputs,
-      quickReplies,
-    },
-    data: { answer: [title, description, showIntake && `${INTAKE_LABEL}\n${intakeUrl.href}`].filter(Boolean).join("\n\n") },
-  });
+function respond(reply: Reply, c: Conversation, userId: string | null, firstTurn: boolean) {
+  return NextResponse.json(skillResponse(reply, c, firstTurn, () => store(userId, c)));
 }
 
-async function askAI(utterance: string, context: Conversation, apiKey: string, signal: AbortSignal): Promise<Reply> {
+function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: () => void) {
+  const outputs: Output[] = [];
+  const operator = (label: string) => ({ label, action: "operator" });
+
+  if (reply.handoff) {
+    if (reply.lead) outputs.push({ simpleText: { text: reply.lead } });
+    outputs.push({ textCard: {
+      title: "담당자와 바로 이야기할 수 있어요",
+      description: "아래 버튼을 누르면 담당자와 1:1 채팅으로 이어져요.",
+      buttons: [operator("상담원 연결")],
+    } });
+    save();
+    return body(outputs, [], "담당자와 바로 이야기할 수 있어요");
+  }
+
+  const step = nextStep(c);
+  const repeatStep = c.lastStep === step && Boolean(reply.lead);
+  const greetOnCard = firstTurn && step === "item" && !reply.lead;
+  const view = stepView(step, c, greetOnCard);
+  c.lastStep = step;
+  save();
+
+  const lead = firstTurn && !greetOnCard ? [`${COUNSELOR_GREETING} 🙂`, reply.lead].filter(Boolean).join("\n") : reply.lead;
+  if (lead) outputs.push({ simpleText: { text: lead } });
+  // 같은 단계에서 질문만 오갔다면 카드는 다시 띄우지 않고 버튼만 남김 (같은 카드 반복 방지)
+  if (!repeatStep) {
+    const card = { title: view.title, description: view.text, buttons: [operator(view.button)] };
+    outputs.push(greetOnCard && view.text.length <= 230
+      ? { basicCard: { ...card, thumbnail: { ...COUNSELOR_PHOTO, fixedRatio: true } } }
+      : { textCard: card });
+  }
+
+  // 버튼에 지금 상태를 실어 보냄 — 다음 요청이 다른 서버로 가도 흐름이 이어짐
+  const snapshot = { ...c };
+  const quickReplies = view.choices.filter(choice => choice.pick !== reply.hidePick).map(choice => ({
+    label: choice.label, action: "message", messageText: choice.message,
+    extra: { consultation: snapshot, pick: choice.pick },
+  }));
+  return body(outputs, quickReplies, [lead, view.title, view.text].filter(Boolean).join("\n\n"));
+}
+
+function store(userId: string | null, c: Conversation) {
+  saveConversation(userId, c);
+  const snapshot = { ...c };
+  after(() => persistConversation(userId, snapshot));
+}
+
+function body(outputs: Output[], quickReplies: Output[], answer: string) {
+  return {
+    version: "2.0",
+    template: { outputs, ...(quickReplies.length ? { quickReplies } : {}) },
+    data: { answer },
+  };
+}
+
+/*
+ * 사진이 오면 (개미홈케어처럼) 먼저 "확인하고 있어요"로 답하고, 사진을 읽은 뒤 콜백으로 본 답을 보냄.
+ * 오픈빌더 블록에서 콜백을 켠 경우에만 callbackUrl이 옴 — 없으면 바로 다음 단계로 답함.
+ */
+function answerWithPhotoRead(callbackUrl: string, urls: string[], received: string, c: Conversation, userId: string | null, firstTurn: boolean, apiKey: string) {
+  after(async () => {
+    let read = null;
+    try {
+      read = await readPhotos(urls, apiKey);
+    } catch (error) {
+      console.error("KAKAO_CHATBOT_PHOTO_READ_ERROR", { reason: error instanceof Error ? error.name : "UnknownError" });
+    }
+    const reply = { lead: photoReadLead(read, c, received) };
+    const payload = skillResponse(reply, c, firstTurn, () => saveConversation(userId, c));
+    await Promise.allSettled([
+      fetch(callbackUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(5000),
+      }).then(res => {
+        if (!res.ok) console.error("KAKAO_CHATBOT_CALLBACK_ERROR", { status: res.status });
+      }),
+      persistConversation(userId, { ...c }),
+    ]);
+  });
+  return NextResponse.json({ version: "2.0", useCallback: true, data: { text: PHOTO_WAIT_TEXT } });
+}
+
+async function askAI(utterance: string, c: Conversation, apiKey: string, signal: AbortSignal): Promise<Reply> {
   // Common questions return before loading the SDK, including on cold starts.
   const { default: OpenAI } = await import("openai");
   signal.throwIfAborted();
   const openai = new OpenAI({ apiKey, maxRetries: 0, timeout: AI_RESPONSE_TIMEOUT_MS });
   const known = [
-    context.service && `상담 품목: ${services[context.service].label}`,
-    context.area && "작업 지역을 이미 알려줌",
-    context.photo === "sent" && "사진을 이미 보냄",
-    context.photo === "unavailable" && "지금 사진을 준비하기 어려움",
-    context.submitted && "고객이 이미 접수 양식을 제출했다고 말함",
+    c.service && `상담 품목: ${itemLabel(c.service)}`,
+    c.service && c.service !== "other" && `품목 안내: ${services[c.service].overview} ${services[c.service].cost}`,
+    c.areaLabel && `지역: ${c.areaLabel}`,
+    c.photos > 0 && `사진 ${c.photos}장 받음`,
+    c.noPhoto && "지금 사진을 준비하기 어려움",
   ].filter(Boolean).join(", ");
   const response = await openai.responses.create({
     model: "gpt-4.1-mini",
     instructions: known ? `${SYSTEM_PROMPT}\n현재 상담 정보: ${known}` : SYSTEM_PROMPT,
     input: utterance,
-    max_output_tokens: 320,
+    max_output_tokens: 240,
   }, { signal });
   const text = response.output_text.trim();
-  // Never cut off a sentence or its qualification to fit a Kakao card.
-  return response.status === "completed" && text && text.length <= 280 ? { text } : fallback(context);
+  // Never cut off a sentence or its qualification to fit a Kakao bubble.
+  return response.status === "completed" && text && text.length <= 220 ? { lead: text } : fallback();
 }
 
 export async function POST(request: Request) {
-  let context = newConversation();
+  let c = newConversation();
+  let userId: string | null = null;
   let firstTurn = true;
   try {
     const body: SkillRequest = await request.json();
     const value = body.userRequest?.utterance;
     const utterance = typeof value === "string" ? value.trim() : "";
     const id = body.userRequest?.user?.id;
-    const userId = typeof id === "string" && id.trim() ? id : null;
-    context = readConversation(userId, body.action?.clientExtra?.consultation);
-    firstTurn = context.updatedAt === 0;
-    const direct = answerTurn(body, utterance, hasAttachedPhoto(body, utterance), context);
-    saveConversation(userId, context);
-    if (direct) return respond(direct, context, firstTurn);
-
+    userId = typeof id === "string" && id.trim() ? id : null;
+    c = await readConversation(userId, body.action?.clientExtra?.consultation);
+    firstTurn = c.updatedAt === 0;
+    const attached = countAttachedPhotos(body, utterance);
+    const direct = answerTurn(body, utterance, attached, c);
     const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) return respond(fallback(context), context, firstTurn);
+    const callbackUrl = kakaoCallbackUrl(body);
+    const photoUrls = attached ? extractPhotoUrls(body, utterance) : [];
+    if (direct && callbackUrl && apiKey && photoUrls.length) {
+      // 받은 상태는 먼저 저장해 두어 판독 중에 온 다음 메시지도 이어지게 함
+      saveConversation(userId, c);
+      return answerWithPhotoRead(callbackUrl, photoUrls, direct.lead ?? "사진 잘 받았어요 👍", c, userId, firstTurn, apiKey);
+    }
+    if (direct) return respond(direct, c, userId, firstTurn);
+    if (!apiKey) return respond(fallback(), c, userId, firstTurn);
 
     const signal = AbortSignal.timeout(AI_RESPONSE_TIMEOUT_MS);
     const deadline = new Promise<never>((_, reject) => {
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
     });
-    return respond(await Promise.race([askAI(utterance, context, apiKey, signal), deadline]), context, firstTurn);
+    return respond(await Promise.race([askAI(utterance, c, apiKey, signal), deadline]), c, userId, firstTurn);
   } catch (error) {
     console.error("KAKAO_CHATBOT_ERROR", { reason: error instanceof Error ? error.name : "UnknownError" });
-    return respond(fallback(context), context, firstTurn);
+    return respond(fallback(), c, userId, firstTurn);
   }
 }
