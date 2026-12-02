@@ -19,6 +19,11 @@ export type StepView = { title: string; text: string; choices: Choice[]; button:
 
 /** 오픈빌더 "사진 보내기" 블록 (보안 이미지 플러그인) */
 export const PHOTO_BLOCK_ID = "6b102b07e3146b3ebc76c35f";
+/**
+ * 오픈빌더 "리사 상담 버튼" 블록 — 이 스킬에 연결된 발화 없는 블록.
+ * 버튼 글자가 다른 블록(전화번호·상담 접수 등)의 발화와 겹쳐도 그쪽으로 새지 않도록 모든 버튼은 이 블록으로 보냄.
+ */
+export const CHAT_BLOCK_ID = "6b1030cab4d556da1826f364";
 export const PHONE_NUMBER = "1688-2957";
 const sendPhoto = (label = "📷 사진 보내기"): Choice => ({ label, message: "사진 보내기", pick: "photo:plugin", block: PHOTO_BLOCK_ID });
 const leavePhone: Choice = { label: "📞 번호 남기기", message: "번호 남길게요", pick: "phone:start" };
@@ -37,6 +42,8 @@ const OTHER_GUIDE = {
   photos: "가구 전체 한 장, 불편한 부분 가까이 한 장이면 충분해요.",
 };
 const HOW_TO_SEND = "아래 ‘📷 사진 보내기’를 누르면 앨범에서 바로 골라 보낼 수 있어요.";
+// 사진 보내기 버튼(보안 이미지)은 휴대폰에서만 열림 — 말풍선 안내에는 PC 방법도 덧붙임
+const HOW_TO_SEND_ANY = `${HOW_TO_SEND}\nPC에서는 입력창 아래 파일 버튼으로 보내 주세요.`;
 
 export const itemLabel = (item: Item) => (item === "other" ? "기타 가구" : services[item].label);
 
@@ -164,7 +171,7 @@ function applyPick(pick: string, c: Conversation): Reply | null {
     c.noPhoto = true;
     return { lead: "괜찮아요. 사진 없이도 상담할 수 있어요." };
   }
-  if (pick === "photo:first") return { lead: `좋아요. ${HOW_TO_SEND}\n여러 장을 한 번에 골라도 돼요.`, hidePick: "photo:first" };
+  if (pick === "photo:first") return { lead: `좋아요. ${HOW_TO_SEND_ANY}\n여러 장을 한 번에 골라도 돼요.`, hidePick: "photo:first" };
   if (pick === "phone:start" && readyToSubmit(c)) {
     c.phoneAsked = true;
     c.intakeId ??= randomUUID();
@@ -176,7 +183,7 @@ function applyPick(pick: string, c: Conversation): Reply | null {
   }
   if (pick === "photo:more") {
     c.phoneAsked = false;
-    return { lead: `${HOW_TO_SEND}\n받는 대로 바로 확인할게요.` };
+    return { lead: `${HOW_TO_SEND_ANY}\n받는 대로 바로 확인할게요.` };
   }
   // 내용을 고치면 요약 카드부터 다시 보여줌
   if (pick === "edit:item") {
@@ -301,7 +308,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return { lead: "서울·인천·경기는 어디든 찾아가요. 그 외 지역도 거리와 작업 내용을 보고 안내해요." };
   }
   if (!unavailable && /사진|이미지/.test(text) && /어떤|어떻게|무슨|찍|몇장|보내는법|보내면|보내야/.test(text)) {
-    return { lead: `📷 ${(guide ?? OTHER_GUIDE).photos}\n${HOW_TO_SEND}` };
+    return { lead: `📷 ${(guide ?? OTHER_GUIDE).photos}\n${HOW_TO_SEND_ANY}` };
   }
   if (/색상|색감|색차이|색깔|무슨색|색(?:을|은)?고[르를]|컬러|원목느낌|무늬/.test(text)) {
     if (c.service === "doors") return { lead: "여러 색상과 무늬 샘플 중에서 고를 수 있어요. 담당자가 상담할 때 샘플을 함께 안내해 드려요." };

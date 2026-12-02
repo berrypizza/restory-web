@@ -3,7 +3,7 @@ import { SITE_URL } from "@/lib/landing-seo";
 import { services } from "@/lib/consultation-services";
 import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, saveConversation, type Conversation, type SkillRequest } from "./conversation";
 import { submitIntake } from "./intake";
-import { answerTurn, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, itemLabel, nextStep, PHONE_NUMBER, photoReadLead, stepView, type Choice, type Reply } from "./replies";
+import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, itemLabel, nextStep, PHONE_NUMBER, photoReadLead, stepView, type Choice, type Reply } from "./replies";
 import { readPhotos } from "./vision";
 
 export const runtime = "nodejs";
@@ -59,10 +59,10 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
   // 버튼에 지금 상태를 실어 보냄 — 다음 요청이 다른 서버로 가도 흐름이 이어짐
   const snapshot = { ...c };
   const extra = (choice: Choice) => ({ consultation: snapshot, pick: choice.pick });
-  // block이 있는 버튼은 "사진 보내기" 블록(보안 이미지 플러그인)을 바로 엶
-  const choiceAction = (choice: Choice) => (choice.block
-    ? { label: choice.label, action: "block", blockId: choice.block, messageText: choice.message, extra: extra(choice) }
-    : { label: choice.label, action: "message", messageText: choice.message, extra: extra(choice) });
+  // 버튼은 발화 매칭을 거치지 않고 블록으로 바로 감 — 사진 보내기는 보안 이미지 블록, 나머지는 리사 상담 버튼 블록
+  const choiceAction = (choice: Choice) => ({
+    label: choice.label, action: "block", blockId: choice.block ?? CHAT_BLOCK_ID, messageText: choice.message, extra: extra(choice),
+  });
 
   const lead = firstTurn && !greetOnCard ? [`${COUNSELOR_GREETING} 🙂`, reply.lead].filter(Boolean).join("\n") : reply.lead;
   if (lead) outputs.push({ simpleText: { text: lead } });
