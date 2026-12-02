@@ -47,7 +47,8 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
   }
 
   const step = nextStep(c);
-  const repeatStep = c.lastStep === step && Boolean(reply.lead);
+  // 요약 단계는 "담당자 연결하기" 버튼이 늘 가까이 있도록 카드를 다시 띄움
+  const repeatStep = c.lastStep === step && Boolean(reply.lead) && step !== "confirm";
   const greetOnCard = firstTurn && step === "item" && !reply.lead;
   const view = stepView(step, c, greetOnCard);
   c.lastStep = step;
