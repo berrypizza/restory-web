@@ -17,26 +17,35 @@ export type SkillRequest = Attachments & {
   action?: { params?: unknown; detailParams?: unknown; clientExtra?: { consultation?: unknown; pick?: unknown } };
 };
 
-// Keep only what changes the next answer. Photo URLs, chat text and street addresses
-// stay out of both the process cache and the quick-reply payload — the area is a place name only.
+// 다음 답에 필요한 것만 보관. 채팅 원문, 상세 주소, 전화번호는 담지 않음 — 지역은 이름만.
+// 사진 주소는 접수할 때 사진을 함께 넘기려고 최근 3장만 잠시 들고 있다가 접수하면 지움 (카카오 사진 주소는 10분 뒤 만료).
 export type Item = Service | "other";
-export type Step = "item" | "photo" | "area" | "confirm";
+export type Step = "item" | "photo" | "area" | "confirm" | "phone" | "done";
 export type Conversation = {
   service: Item | null;
   area: "metro" | "other" | "unknown" | null;
   areaLabel: string | null;
   photos: number;
   noPhoto: boolean;
+  photoUrls: string[];
+  note: string | null;
+  phoneAsked: boolean;
+  submitted: boolean;
+  intakeId: string | null;
   lastStep: Step | null;
   updatedAt: number;
 };
 
 export function newConversation(): Conversation {
-  return { service: null, area: null, areaLabel: null, photos: 0, noPhoto: false, lastStep: null, updatedAt: 0 };
+  return { service: null, area: null, areaLabel: null, photos: 0, noPhoto: false, photoUrls: [], note: null,
+    phoneAsked: false, submitted: false, intakeId: null, lastStep: null, updatedAt: 0 };
 }
 
 export const isItem = (value: unknown): value is Item => value === "other" || isService(value);
-const steps: readonly unknown[] = ["item", "photo", "area", "confirm"];
+const steps: readonly unknown[] = ["item", "photo", "area", "confirm", "phone", "done"];
+const MAX_KEPT_PHOTOS = 3;
+const isHttpUrl = (value: unknown): value is string => typeof value === "string" && value.length <= 700 && /^https?:\/\/\S+$/.test(value);
+const isUuid = (value: unknown) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
 
 const sessions = new Map<string, Conversation>();
 const SESSION_TTL_MS = 30 * 60 * 1000;
@@ -52,9 +61,17 @@ function normalize(value: unknown): unknown {
   const nullable = (v: unknown) => (v === "null" || v === "" || v === undefined ? null : v);
   const num = (v: unknown) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v);
   const bool = (v: unknown) => (v === "true" ? true : v === "false" ? false : v);
+  const list = (v: unknown) => {
+    if (v === undefined || v === null || v === "") return [];
+    if (typeof v === "string") { try { return JSON.parse(v); } catch { return v; } }
+    return v;
+  };
   return {
     service: nullable(raw.service), area: nullable(raw.area), areaLabel: nullable(raw.areaLabel),
     photos: num(raw.photos), noPhoto: bool(raw.noPhoto), lastStep: nullable(raw.lastStep), updatedAt: num(raw.updatedAt),
+    // 예전 형식으로 저장된 상태도 이어지도록 새 칸은 기본값으로 채움
+    photoUrls: list(raw.photoUrls), note: nullable(raw.note) ?? null,
+    phoneAsked: bool(raw.phoneAsked) ?? false, submitted: bool(raw.submitted) ?? false, intakeId: nullable(raw.intakeId) ?? null,
   };
 }
 
@@ -68,6 +85,10 @@ function isRecent(value: unknown): value is Conversation {
     && (data.areaLabel === null || (typeof data.areaLabel === "string" && data.areaLabel.length <= 20))
     && typeof data.photos === "number" && Number.isInteger(data.photos) && data.photos >= 0 && data.photos < 100
     && typeof data.noPhoto === "boolean"
+    && Array.isArray(data.photoUrls) && data.photoUrls.length <= MAX_KEPT_PHOTOS && data.photoUrls.every(isHttpUrl)
+    && (data.note === null || (typeof data.note === "string" && data.note.length <= 120))
+    && typeof data.phoneAsked === "boolean" && typeof data.submitted === "boolean"
+    && (data.intakeId === null || isUuid(data.intakeId))
     && (data.lastStep === null || steps.includes(data.lastStep));
 }
 
@@ -101,8 +122,8 @@ export async function readConversation(userId: string | null, buttonContext: unk
   const candidates = [normalize(buttonContext), userId ? sessions.get(userId) : undefined, normalize(stored)].filter(isRecent);
   const latest = candidates.sort((a, b) => b.updatedAt - a.updatedAt)[0];
   if (!latest) return newConversation();
-  const { service, area, areaLabel, photos, noPhoto, lastStep, updatedAt } = latest;
-  return { service, area, areaLabel, photos, noPhoto, lastStep, updatedAt };
+  const { service, area, areaLabel, photos, noPhoto, photoUrls, note, phoneAsked, submitted, intakeId, lastStep, updatedAt } = latest;
+  return { service, area, areaLabel, photos, noPhoto, photoUrls: [...photoUrls], note, phoneAsked, submitted, intakeId, lastStep, updatedAt };
 }
 
 export function saveConversation(userId: string | null, context: Conversation) {
@@ -196,7 +217,7 @@ export function countAttachedPhotos(body: SkillRequest, utterance: string): numb
   return 1;
 }
 
-/** 사진 주소를 모음 (보안 이미지 플러그인의 "List(url, url)" 포함) — 사진 판독에만 쓰고 저장하지 않음 */
+/** 사진 주소를 모음 (보안 이미지 플러그인의 "List(url, url)" 포함) — 판독하고, 접수 때 넘길 최근 3장만 잠시 보관 */
 export function extractPhotoUrls(body: SkillRequest, utterance: string): string[] {
   const urls = new Set<string>();
   const visit = (value: unknown) => {
@@ -230,4 +251,11 @@ export function kakaoCallbackUrl(body: SkillRequest): string | null {
   } catch {
     return null;
   }
+}
+
+/** 접수 때 함께 넘길 사진 주소를 최근 3장까지만 들고 있음 (DB 한 줄 2KB 제한 안에서) */
+export function rememberPhotos(c: Conversation, urls: string[]) {
+  const kept = [...c.photoUrls, ...urls.filter(isHttpUrl)].slice(-MAX_KEPT_PHOTOS);
+  while (kept.length && JSON.stringify(kept).length > 1200) kept.shift();
+  c.photoUrls = kept;
 }

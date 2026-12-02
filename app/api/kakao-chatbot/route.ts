@@ -1,14 +1,17 @@
 import { after, NextResponse } from "next/server";
 import { SITE_URL } from "@/lib/landing-seo";
 import { services } from "@/lib/consultation-services";
-import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, saveConversation, type Conversation, type SkillRequest } from "./conversation";
-import { answerTurn, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, itemLabel, nextStep, photoReadLead, stepView, type Reply } from "./replies";
+import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, saveConversation, type Conversation, type SkillRequest } from "./conversation";
+import { submitIntake } from "./intake";
+import { answerTurn, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, itemLabel, nextStep, PHONE_NUMBER, photoReadLead, stepView, type Choice, type Reply } from "./replies";
 import { readPhotos } from "./vision";
 
 export const runtime = "nodejs";
 // 카카오에는 5초 안에 답함. 사진 판독은 응답 뒤 콜백으로 이어서 보내므로 함수 시간은 넉넉히 둠
 export const maxDuration = 30;
 const PHOTO_WAIT_TEXT = "확인하고 있어요 😊 잠시만 기다려 주세요.";
+const INTAKE_WAIT_TEXT = "접수하고 있어요 😊 잠시만 기다려 주세요.";
+const INTAKE_FAILED_TEXT = "접수 중 문제가 생겼어요. 카톡으로 바로 이어서 상담해 드릴게요.";
 
 // 카카오는 5초 안에 답이 없으면 실패로 봄 — AI 답변은 3초까지만 기다리고 정해진 답으로 넘어감
 const AI_RESPONSE_TIMEOUT_MS = 3000;
@@ -53,23 +56,30 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
   const view = stepView(step, c, greetOnCard);
   c.lastStep = step;
   save();
+  // 버튼에 지금 상태를 실어 보냄 — 다음 요청이 다른 서버로 가도 흐름이 이어짐
+  const snapshot = { ...c };
+  const extra = (choice: Choice) => ({ consultation: snapshot, pick: choice.pick });
+  // block이 있는 버튼은 "사진 보내기" 블록(보안 이미지 플러그인)을 바로 엶
+  const choiceAction = (choice: Choice) => (choice.block
+    ? { label: choice.label, action: "block", blockId: choice.block, messageText: choice.message, extra: extra(choice) }
+    : { label: choice.label, action: "message", messageText: choice.message, extra: extra(choice) });
 
   const lead = firstTurn && !greetOnCard ? [`${COUNSELOR_GREETING} 🙂`, reply.lead].filter(Boolean).join("\n") : reply.lead;
   if (lead) outputs.push({ simpleText: { text: lead } });
   // 같은 단계에서 질문만 오갔다면 카드는 다시 띄우지 않고 버튼만 남김 (같은 카드 반복 방지)
   if (!repeatStep) {
-    const card = { title: view.title, description: view.text, buttons: [operator(view.button)] };
+    const buttons = [
+      view.primary && choiceAction(view.primary),
+      view.call && { label: "전화하기", action: "phone", phoneNumber: PHONE_NUMBER },
+      operator(view.button),
+    ].filter(Boolean).slice(0, 3);
+    const card = { title: view.title, description: view.text, buttons };
     outputs.push(greetOnCard && view.text.length <= 230
       ? { basicCard: { ...card, thumbnail: { ...COUNSELOR_PHOTO, fixedRatio: true } } }
       : { textCard: card });
   }
 
-  // 버튼에 지금 상태를 실어 보냄 — 다음 요청이 다른 서버로 가도 흐름이 이어짐
-  const snapshot = { ...c };
-  const quickReplies = view.choices.filter(choice => choice.pick !== reply.hidePick).map(choice => ({
-    label: choice.label, action: "message", messageText: choice.message,
-    extra: { consultation: snapshot, pick: choice.pick },
-  }));
+  const quickReplies = view.choices.filter(choice => choice.pick !== reply.hidePick).map(choiceAction);
   return body(outputs, quickReplies, [lead, view.title, view.text].filter(Boolean).join("\n\n"));
 }
 
@@ -100,20 +110,47 @@ function answerWithPhotoRead(callbackUrl: string, urls: string[], received: stri
       console.error("KAKAO_CHATBOT_PHOTO_READ_ERROR", { reason: error instanceof Error ? error.name : "UnknownError" });
     }
     const reply = { lead: photoReadLead(read, c, received) };
-    const payload = skillResponse(reply, c, firstTurn, () => saveConversation(userId, c));
-    await Promise.allSettled([
-      fetch(callbackUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(5000),
-      }).then(res => {
-        if (!res.ok) console.error("KAKAO_CHATBOT_CALLBACK_ERROR", { status: res.status });
-      }),
-      persistConversation(userId, { ...c }),
-    ]);
+    // 판독 한 줄은 접수 메모에 참고로 남김 (고객이 고른 품목과 같을 때만)
+    if (read?.observation && read.item === c.service) c.note = read.observation.slice(0, 120);
+    await sendCallback(callbackUrl, skillResponse(reply, c, firstTurn, () => saveConversation(userId, c)), userId, c);
   });
   return NextResponse.json({ version: "2.0", useCallback: true, data: { text: PHOTO_WAIT_TEXT } });
+}
+
+async function sendCallback(callbackUrl: string, payload: unknown, userId: string | null, c: Conversation) {
+  await Promise.allSettled([
+    fetch(callbackUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(5000),
+    }).then(res => {
+      if (!res.ok) console.error("KAKAO_CHATBOT_CALLBACK_ERROR", { status: res.status });
+    }),
+    persistConversation(userId, { ...c }),
+  ]);
+}
+
+/*
+ * 번호를 받으면 고객 접수로 저장 — 사진을 받아 줄이는 데 몇 초 걸리므로 콜백이 있으면 "접수하고 있어요"로 먼저 답함.
+ * 번호 자체는 상담 상태에 남기지 않음.
+ */
+function answerWithIntake(phone: string, c: Conversation, userId: string | null, firstTurn: boolean, callbackUrl: string | null) {
+  const finish = async (deadline: number): Promise<Reply> => {
+    const result = await submitIntake(c, phone, deadline).catch(() => "failed" as const);
+    if (result === "failed") return { lead: INTAKE_FAILED_TEXT, handoff: true };
+    c.submitted = true;
+    c.photoUrls = [];
+    c.note = null;
+    return {};
+  };
+  if (!callbackUrl) return finish(Date.now() + 3500).then(reply => respond(reply, c, userId, firstTurn));
+  saveConversation(userId, c);
+  after(async () => {
+    const reply = await finish(Date.now() + 25_000);
+    await sendCallback(callbackUrl, skillResponse(reply, c, firstTurn, () => saveConversation(userId, c)), userId, c);
+  });
+  return NextResponse.json({ version: "2.0", useCallback: true, data: { text: INTAKE_WAIT_TEXT } });
 }
 
 async function askAI(utterance: string, c: Conversation, apiKey: string, signal: AbortSignal): Promise<Reply> {
@@ -168,6 +205,8 @@ export async function POST(request: Request) {
     const apiKey = process.env.OPENAI_API_KEY;
     const callbackUrl = kakaoCallbackUrl(body);
     const photoUrls = attached ? extractPhotoUrls(body, utterance) : [];
+    if (photoUrls.length && !c.submitted) rememberPhotos(c, photoUrls);
+    if (direct?.submitPhone) return answerWithIntake(direct.submitPhone, c, userId, firstTurn, callbackUrl);
     if (direct && callbackUrl && apiKey && photoUrls.length) {
       // 받은 상태는 먼저 저장해 두어 판독 중에 온 다음 메시지도 이어지게 함
       saveConversation(userId, c);

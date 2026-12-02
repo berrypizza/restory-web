@@ -1,16 +1,27 @@
 import { findService, services } from "@/lib/consultation-services";
+import { randomUUID } from "node:crypto";
 import { findArea, isItem, newConversation, type Conversation, type Item, type SkillRequest, type Step } from "./conversation";
+import { looksLikePhoneAttempt, readPhoneNumber } from "./intake";
 
 /*
  * 카카오톡 상담 흐름 — 한 번에 하나만 묻고, 모든 답은 버튼으로 고를 수 있게.
- *   ① 품목 → ② 사진 → ③ 지역 → 요약 확인 → 담당자 연결
+ *   ① 품목 → ② 사진(보안 사진 보내기 버튼) → ③ 지역 → 요약 확인 → ④ 휴대폰 번호 → 접수 완료
+ * 번호를 남기지 않으려는 고객은 언제든 담당자 채팅으로 바로 이어짐.
  * 고객이 어떤 순서로 말해도(사진 먼저, 지역 먼저) 받은 것은 채우고 빈 칸만 이어서 물어요.
  * 중간 질문(비용·일정 등)에는 한두 줄로 답하고 같은 단계 버튼을 다시 띄워요.
  */
 
-export type Choice = { label: string; message: string; pick: string };
-export type Reply = { lead?: string; handoff?: boolean; hidePick?: string };
-export type StepView = { title: string; text: string; choices: Choice[]; button: string };
+/** block이 있으면 그 블록(사진 보내기 플러그인)을 바로 엶 */
+export type Choice = { label: string; message: string; pick: string; block?: string };
+export type Reply = { lead?: string; handoff?: boolean; hidePick?: string; submitPhone?: string };
+/** primary: 카드 첫 버튼 · button: 상담원 연결 버튼 이름 · call: 전화 걸기 버튼 */
+export type StepView = { title: string; text: string; choices: Choice[]; button: string; primary?: Choice; call?: boolean };
+
+/** 오픈빌더 "사진 보내기" 블록 (보안 이미지 플러그인) */
+export const PHOTO_BLOCK_ID = "6b102b07e3146b3ebc76c35f";
+export const PHONE_NUMBER = "1688-2957";
+const sendPhoto = (label = "📷 사진 보내기"): Choice => ({ label, message: "사진 보내기", pick: "photo:plugin", block: PHOTO_BLOCK_ID });
+const leavePhone: Choice = { label: "📞 번호 남기기", message: "번호 남길게요", pick: "phone:start" };
 
 export const COUNSELOR_LABEL = "리스토리 AI 상담사 리사";
 export const COUNSELOR_GREETING = `안녕하세요, ${COUNSELOR_LABEL}예요`;
@@ -25,15 +36,26 @@ const OTHER_GUIDE = {
   overview: "어떤 가구든 사진으로 먼저 살펴볼게요.",
   photos: "가구 전체 한 장, 불편한 부분 가까이 한 장이면 충분해요.",
 };
-const HOW_TO_SEND = "입력창 옆 + 버튼 → 앨범에서 골라 보내면 돼요.";
+const HOW_TO_SEND = "아래 ‘📷 사진 보내기’를 누르면 앨범에서 바로 골라 보낼 수 있어요.";
 
 export const itemLabel = (item: Item) => (item === "other" ? "기타 가구" : services[item].label);
 
 export function nextStep(c: Conversation): Step {
+  if (c.submitted) return "done";
   if (!c.service) return "item";
   if (!c.photos && !c.noPhoto) return "photo";
   if (!c.area) return "area";
-  return "confirm";
+  return c.phoneAsked ? "phone" : "confirm";
+}
+
+const readyToSubmit = (c: Conversation) => !c.submitted && Boolean(c.service && (c.photos || c.noPhoto) && c.area);
+
+function summary(c: Conversation) {
+  return [
+    `품목 · ${itemLabel(c.service ?? "other")}`,
+    `지역 · ${c.areaLabel ?? "확인 필요"}`,
+    `사진 · ${c.photos ? `${c.photos}장` : "없음 (말로 설명)"}`,
+  ].join("\n");
 }
 
 export function stepView(step: Step, c: Conversation, greeting: boolean): StepView {
@@ -44,7 +66,7 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
       ? "사진 한 장이면 수리 방법과 예상 비용을 알려드려요.\n어떤 가구를 고칠까요?"
       : "고를 게 없으면 ‘기타 가구’를 눌러 주세요.",
     choices: [
-      ...(c.photos ? [] : [{ label: "📷 사진부터 보낼게요", message: "사진부터 보낼게요", pick: "photo:first" }]),
+      ...(c.photos ? [] : [sendPhoto("📷 사진부터 보낼게요")]),
       ...ITEMS.map(([key, label]) => ({ label, message: label, pick: `item:${key}` })),
     ],
     button: help,
@@ -57,7 +79,9 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
     return {
       title: `${itemLabel(item)} · 사진을 보내 주세요`,
       text: fit(paragraphs),
+      primary: sendPhoto(),
       choices: [
+        sendPhoto(),
         { label: "사진 없이 할게요", message: "사진 없이 할게요", pick: "photo:skip" },
         { label: "다른 품목이에요", message: "다른 품목이에요", pick: "edit:item" },
       ],
@@ -70,21 +94,36 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
     choices: AREAS.map(label => ({ label, message: label, pick: `area:${label}` })),
     button: help,
   };
-  return {
-    title: "이 내용으로 담당자에게 연결할게요",
+  if (step === "phone") return {
+    title: "연락받으실 번호를 알려 주세요 📱",
     text: [
-      `품목 · ${itemLabel(c.service ?? "other")}`,
-      `지역 · ${c.areaLabel ?? "확인 필요"}`,
-      `사진 · ${c.photos ? `${c.photos}장` : "없음 (말로 설명)"}`,
-      "",
-      "아래 ‘담당자 연결하기’를 누르면 담당자가 이어서 수리 방법과 예상 비용을 알려드려요.",
-    ].join("\n"),
+      "채팅창에 번호만 적어 보내 주세요.\n예) 010-1234-5678",
+      "번호는 품목·지역·사진과 함께 상담 연락과 방문 일정 안내에만 써요. 번호를 보내시면 이에 동의하신 걸로 할게요.",
+    ].join("\n\n"),
     choices: [
+      { label: "카톡으로만 상담할게요", message: "카톡으로만 상담할게요", pick: "phone:skip" },
+      { label: "품목 바꾸기", message: "품목 바꿀게요", pick: "edit:item" },
+    ],
+    button: "카톡으로 상담",
+  };
+  if (step === "done") return {
+    title: "접수됐어요 ✅",
+    text: `${summary(c)}\n\n담당자가 ${c.photos ? "사진을 보고 " : "내용을 확인하고 "}남겨 주신 번호로 연락드릴게요.\n급하시면 ${PHONE_NUMBER}로 전화 주세요.`,
+    choices: [{ label: "처음으로", message: "처음으로", pick: "restart" }],
+    button: "카톡으로 상담",
+    call: true,
+  };
+  return {
+    title: "이 내용으로 접수할게요",
+    text: `${summary(c)}\n\n📞 번호를 남겨 주시면 담당자가 ${c.photos ? "사진을 보고 " : ""}수리 방법과 예상 비용을 연락드려요. 카톡으로 바로 이야기하셔도 돼요.`,
+    primary: leavePhone,
+    choices: [
+      leavePhone,
       { label: "품목 바꾸기", message: "품목 바꿀게요", pick: "edit:item" },
       { label: "지역 바꾸기", message: "지역 바꿀게요", pick: "edit:area" },
-      { label: "사진 추가할게요", message: "사진 추가할게요", pick: "photo:more" },
+      sendPhoto("📷 사진 추가"),
     ],
-    button: "담당자 연결하기",
+    button: "카톡으로 상담",
   };
 }
 
@@ -126,14 +165,29 @@ function applyPick(pick: string, c: Conversation): Reply | null {
     return { lead: "괜찮아요. 사진 없이도 상담할 수 있어요." };
   }
   if (pick === "photo:first") return { lead: `좋아요. ${HOW_TO_SEND}\n여러 장을 한 번에 골라도 돼요.`, hidePick: "photo:first" };
-  if (pick === "photo:more") return { lead: `${HOW_TO_SEND}\n받는 대로 바로 확인할게요.` };
+  if (pick === "phone:start" && readyToSubmit(c)) {
+    c.phoneAsked = true;
+    c.intakeId ??= randomUUID();
+    return {};
+  }
+  if (pick === "phone:skip") {
+    c.phoneAsked = false;
+    return { lead: "좋아요. 담당자가 카톡으로 이어서 안내해 드릴게요.", handoff: true };
+  }
+  if (pick === "photo:more") {
+    c.phoneAsked = false;
+    return { lead: `${HOW_TO_SEND}\n받는 대로 바로 확인할게요.` };
+  }
+  // 내용을 고치면 요약 카드부터 다시 보여줌
   if (pick === "edit:item") {
     c.service = null;
+    c.phoneAsked = false;
     return {};
   }
   if (pick === "edit:area") {
     c.area = null;
     c.areaLabel = null;
+    c.phoneAsked = false;
     return {};
   }
   return null;
@@ -163,10 +217,27 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return { handoff: true };
   }
 
+  // ── 번호를 보내면 접수 (번호는 상담 상태에 담지 않고 바로 접수로 넘김) ──
+  const phone = attached ? null : readPhoneNumber(utterance);
+  if (phone) {
+    if (readyToSubmit(c)) {
+      c.phoneAsked = true;
+      c.intakeId ??= randomUUID();
+      return { submitPhone: phone };
+    }
+    if (c.submitted) return { lead: `번호를 바꾸시려면 담당자에게 알려 주세요. 급하시면 ${PHONE_NUMBER}로 전화 주세요.` };
+    return { lead: "번호는 마지막에 받을게요. 먼저 아래 내용부터 알려 주세요." };
+  }
+  if (nextStep(c) === "phone" && !attached && looksLikePhoneAttempt(utterance)) {
+    return { lead: "번호를 다시 확인해 주세요. 예) 010-1234-5678" };
+  }
+
   if (/다른품목|품목(?:을)?바꿀|품목변경|잘못골랐/.test(text)) return applyPick("edit:item", c);
   if (/지역(?:을)?바꿀|지역변경|지역잘못/.test(text)) return applyPick("edit:area", c);
   if (/사진(?:을)?(?:더|추가)/.test(text) && !attached) return applyPick("photo:more", c);
   if (/^사진(?:부터|먼저)(?:보낼게요|보낼께요|보낼게|보내도되나요)?$/.test(text)) return applyPick("photo:first", c);
+  if (/^(?:번호|전화번호|연락처)(?:남길게요|남길께요|남기기|남길게|드릴게요)$/.test(text)) return applyPick("phone:start", c) ?? {};
+  if (/^(?:카톡|카카오톡)으로만?(?:상담|할게요|상담할게요)/.test(text)) return applyPick("phone:skip", c);
 
   // ── 고객이 준 정보는 순서와 상관없이 먼저 채움 ──
   const before = nextStep(c);
@@ -196,7 +267,9 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const area = findArea(utterance);
   if (area) {
     c.area = area.kind;
-    c.areaLabel = area.label;
+    // "인천 서구"처럼 짧게 지역만 적었으면 구·동까지 남김 (숫자가 섞인 상세 주소는 남기지 않음)
+    const spoken = utterance.trim().replace(/\s+/g, " ").replace(/(?:이요|이에요|예요|입니다|요)$/, "");
+    c.areaLabel = spoken.length <= 20 && /^[가-힣]{2,8}(?: [가-힣]{1,8}){1,2}$/.test(spoken) && spoken.includes(area.label) ? spoken : area.label;
     consumed = true;
   } else if (before === "area" && !attached && !service) {
     // 목록에 없는 동네 이름(예: 가정동이요)도 받아 둠 — 숫자가 섞인 상세 주소는 저장하지 않음
@@ -235,11 +308,12 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return { lead: "부분 교체는 색 차이가 날 수 있어요. 기존 색과 광택에 가장 가까운 자재를 찾아 비교해 드려요." };
   }
   if (/주소|전화번호|연락처/.test(text)) {
-    return { lead: "주소와 연락처는 담당자와 방문 일정을 정할 때만 여쭤봐요. 지금은 지역만 알려 주시면 돼요." };
+    return { lead: "상세 주소는 담당자가 방문 일정을 정할 때 여쭤봐요. 연락처는 마지막에 ‘번호 남기기’로 받아요." };
   }
 
   // ── 정보를 받았으면 확인 한 줄 + 다음 단계 ──
   if (attached || (reportedPhoto && consumed)) {
+    if (c.submitted) return { lead: "사진 받았어요. 접수 뒤에 보내신 사진은 담당자와 채팅할 때 함께 보내 주시면 바로 볼 수 있어요." };
     if (!c.service) return { lead: "사진 받았어요 👍" };
     if (before === "photo") return { lead: `사진 ${c.photos}장 받았어요. 더 있으면 이어서 보내 주세요.` };
     return { lead: `추가 사진도 받았어요 (모두 ${c.photos}장).` };
