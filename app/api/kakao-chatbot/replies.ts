@@ -366,7 +366,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // ── 중간 질문에는 한두 줄로 답하고 흐름은 그대로 ──
   const guide = c.service && c.service !== "other" ? services[c.service] : null;
   // "얼마나 걸려요"가 비용 질문으로 잡히지 않도록 시간 질문을 먼저 봄
-  if (/소요시간|얼마나걸|몇시간|시간이얼마|작업시간|시공시간|며칠|오래걸|기간/.test(text)) {
+  if (/소요시간|얼마나걸|몇시간|시간이얼마|작업시간|시공시간|며칠|오래걸|(?:작업|시공|공사)기간/.test(text)) {
     return say(`작업 시간은 수리 범위에 따라 달라요. 담당자가 ${c.noPhoto ? "확인하고" : "사진을 보고"} 방문 전에 알려드려요.`);
   }
   if (/출장비|방문비/.test(text)) return say("출장비는 지역과 작업 내용을 보고 견적에 함께 안내해 드려요.");
