@@ -157,7 +157,10 @@ export async function POST(request: Request) {
     const utterance = typeof value === "string" ? value.trim() : "";
     const id = body.userRequest?.user?.id;
     userId = typeof id === "string" && id.trim() ? id : null;
-    c = await readConversation(userId, body.action?.clientExtra?.consultation);
+    const extra = body.action?.clientExtra?.consultation;
+    c = await readConversation(userId, extra);
+    // 버튼 상태가 이어지는지 확인용 — 내용은 남기지 않고 모양만 기록
+    if (extra !== undefined && c.updatedAt === 0) console.warn("KAKAO_CHATBOT_EXTRA_IGNORED", { type: typeof extra });
     firstTurn = c.updatedAt === 0;
     const attached = countAttachedPhotos(body, utterance);
     const direct = answerTurn(body, utterance, attached, c);

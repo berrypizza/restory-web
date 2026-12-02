@@ -41,6 +41,23 @@ const steps: readonly unknown[] = ["item", "photo", "area", "confirm"];
 const sessions = new Map<string, Conversation>();
 const SESSION_TTL_MS = 30 * 60 * 1000;
 
+/** 카카오가 버튼 extra를 돌려줄 때 객체를 JSON 문자열로, 숫자·참거짓을 문자열로 바꿔 줄 수 있음 — 원래 모양으로 되돌림 */
+function normalize(value: unknown): unknown {
+  let data = value;
+  if (typeof data === "string") {
+    try { data = JSON.parse(data); } catch { return null; }
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const raw = data as Record<string, unknown>;
+  const nullable = (v: unknown) => (v === "null" || v === "" || v === undefined ? null : v);
+  const num = (v: unknown) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v);
+  const bool = (v: unknown) => (v === "true" ? true : v === "false" ? false : v);
+  return {
+    service: nullable(raw.service), area: nullable(raw.area), areaLabel: nullable(raw.areaLabel),
+    photos: num(raw.photos), noPhoto: bool(raw.noPhoto), lastStep: nullable(raw.lastStep), updatedAt: num(raw.updatedAt),
+  };
+}
+
 function isRecent(value: unknown): value is Conversation {
   if (!value || typeof value !== "object") return false;
   const data = value as Partial<Conversation>;
@@ -81,7 +98,7 @@ async function loadStored(userId: string): Promise<unknown> {
 /** 메모리 · 버튼에 실린 상태 · DB 중 가장 최근 것을 씀 */
 export async function readConversation(userId: string | null, buttonContext: unknown): Promise<Conversation> {
   const stored = userId ? await loadStored(userId) : null;
-  const candidates = [buttonContext, userId ? sessions.get(userId) : undefined, stored].filter(isRecent);
+  const candidates = [normalize(buttonContext), userId ? sessions.get(userId) : undefined, normalize(stored)].filter(isRecent);
   const latest = candidates.sort((a, b) => b.updatedAt - a.updatedAt)[0];
   if (!latest) return newConversation();
   const { service, area, areaLabel, photos, noPhoto, lastStep, updatedAt } = latest;
