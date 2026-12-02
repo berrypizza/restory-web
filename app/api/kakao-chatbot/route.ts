@@ -22,7 +22,7 @@ const SYSTEM_PROMPT = `너는 ${COUNSELOR_LABEL}다. 카카오톡에서 가구 �
 웹사이트 양식이나 다른 곳으로 안내하지 않는다. 이 채팅에서 사진을 받고 담당자가 이어서 답한다.
 검토 전에는 수리 가능 여부, 원인, 색상 일치, 금액, 방문 일정을 확정하지 않는다. 모르는 작업이나 정책은 담당자가 확인한다고 짧게 말한다.
 사진을 직접 살펴봤다거나 접수·예약·연결을 마쳤다고 말하지 않는다. 상세 주소나 연락처를 묻지 않는다.
-상부장이 떨어질 위험이 있으면 사용을 멈추고 장 아래를 피하도록 안내한다. 인사, 맺음말, 마크다운은 쓰지 않는다.`;
+상부장이 떨어질 위험이 있으면 사용을 멈추고 장 아래를 피하도록 안내한다. 인사, 맺음말, 마크다운, 대괄호, 버튼 이름은 쓰지 않는다.`;
 
 type Output = Record<string, unknown>;
 
@@ -132,7 +132,11 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
     input: utterance,
     max_output_tokens: 240,
   }, { signal });
-  const text = response.output_text.trim();
+  // 버튼은 카드 아래에 따로 뜨므로 "[사진 보내기]" 같은 글자 버튼과 인사말은 지움
+  const text = response.output_text
+    .replace(/\[[^\]\n]{1,20}\]/g, "")
+    .replace(/^안녕하세요[^\n.!?]*[.!?]?\s*/, "")
+    .replace(/[ \t]+\n/g, "\n").replace(/\n{2,}/g, "\n").trim();
   // Never cut off a sentence or its qualification to fit a Kakao bubble.
   return response.status === "completed" && text && text.length <= 220 ? { lead: text } : fallback();
 }
