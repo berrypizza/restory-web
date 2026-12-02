@@ -89,6 +89,8 @@ export async function submitIntake(c: Conversation, phone: string, deadline: num
     missing ? `사진 ${missing}장은 불러오지 못했어요 — 카카오톡 채팅에서 확인해 주세요.` : "",
     c.note ? `사진 판독 참고: ${c.note}` : "",
     c.area === "unknown" ? "지역은 고객이 적은 동네 이름이에요. 상세 주소는 연락할 때 확인해 주세요." : "상세 주소는 연락할 때 확인해 주세요.",
+    // 고객이 챗봇에 직접 쓴 말 (숫자는 *** 로 가려짐) — 메모가 길면 이 부분이 잘림
+    c.questions.length ? `\n고객이 쓴 말:\n${c.questions.map(q => `· ${q}`).join("\n")}` : "",
   ].filter(Boolean).join("\n").slice(0, 800);
 
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });

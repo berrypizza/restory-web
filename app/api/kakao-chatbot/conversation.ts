@@ -17,8 +17,9 @@ export type SkillRequest = Attachments & {
   action?: { params?: unknown; detailParams?: unknown; clientExtra?: { consultation?: unknown; pick?: unknown } };
 };
 
-// 다음 답에 필요한 것만 보관. 채팅 원문, 상세 주소, 전화번호는 담지 않음 — 지역은 이름만.
+// 다음 답에 필요한 것만 보관. 상세 주소, 전화번호는 담지 않음 — 지역은 이름만.
 // 사진 주소는 접수할 때 사진을 함께 넘기려고 최근 3장만 잠시 들고 있다가 접수하면 지움 (카카오 사진 주소는 10분 뒤 만료).
+// 고객이 직접 쓴 말은 접수 메모에 붙이려고 최근 4개(숫자는 가림)만 잠시 들고 있다가 접수하면 지움.
 export type Item = Service | "other";
 export type Step = "item" | "photo" | "area" | "confirm" | "phone" | "done";
 export type Conversation = {
@@ -29,6 +30,7 @@ export type Conversation = {
   noPhoto: boolean;
   photoUrls: string[];
   note: string | null;
+  questions: string[];
   phoneAsked: boolean;
   submitted: boolean;
   intakeId: string | null;
@@ -37,13 +39,15 @@ export type Conversation = {
 };
 
 export function newConversation(): Conversation {
-  return { service: null, area: null, areaLabel: null, photos: 0, noPhoto: false, photoUrls: [], note: null,
+  return { service: null, area: null, areaLabel: null, photos: 0, noPhoto: false, photoUrls: [], note: null, questions: [],
     phoneAsked: false, submitted: false, intakeId: null, lastStep: null, updatedAt: 0 };
 }
 
 export const isItem = (value: unknown): value is Item => value === "other" || isService(value);
 const steps: readonly unknown[] = ["item", "photo", "area", "confirm", "phone", "done"];
 const MAX_KEPT_PHOTOS = 3;
+const MAX_QUESTIONS = 4;
+const MAX_QUESTION_LENGTH = 80;
 const isHttpUrl = (value: unknown): value is string => typeof value === "string" && value.length <= 700 && /^https?:\/\/\S+$/.test(value);
 const isUuid = (value: unknown) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
 
@@ -70,7 +74,7 @@ function normalize(value: unknown): unknown {
     service: nullable(raw.service), area: nullable(raw.area), areaLabel: nullable(raw.areaLabel),
     photos: num(raw.photos), noPhoto: bool(raw.noPhoto), lastStep: nullable(raw.lastStep), updatedAt: num(raw.updatedAt),
     // 예전 형식으로 저장된 상태도 이어지도록 새 칸은 기본값으로 채움
-    photoUrls: list(raw.photoUrls), note: nullable(raw.note) ?? null,
+    photoUrls: list(raw.photoUrls), note: nullable(raw.note) ?? null, questions: list(raw.questions),
     phoneAsked: bool(raw.phoneAsked) ?? false, submitted: bool(raw.submitted) ?? false, intakeId: nullable(raw.intakeId) ?? null,
   };
 }
@@ -87,6 +91,8 @@ function isRecent(value: unknown): value is Conversation {
     && typeof data.noPhoto === "boolean"
     && Array.isArray(data.photoUrls) && data.photoUrls.length <= MAX_KEPT_PHOTOS && data.photoUrls.every(isHttpUrl)
     && (data.note === null || (typeof data.note === "string" && data.note.length <= 120))
+    && Array.isArray(data.questions) && data.questions.length <= MAX_QUESTIONS
+    && data.questions.every(q => typeof q === "string" && q.length <= MAX_QUESTION_LENGTH)
     && typeof data.phoneAsked === "boolean" && typeof data.submitted === "boolean"
     && (data.intakeId === null || isUuid(data.intakeId))
     && (data.lastStep === null || steps.includes(data.lastStep));
@@ -122,12 +128,13 @@ export async function readConversation(userId: string | null, buttonContext: unk
   const candidates = [normalize(buttonContext), userId ? sessions.get(userId) : undefined, normalize(stored)].filter(isRecent);
   const latest = candidates.sort((a, b) => b.updatedAt - a.updatedAt)[0];
   if (!latest) return newConversation();
-  const { service, area, areaLabel, photos, noPhoto, photoUrls, note, phoneAsked, submitted, intakeId, lastStep, updatedAt } = latest;
-  return { service, area, areaLabel, photos, noPhoto, photoUrls: [...photoUrls], note, phoneAsked, submitted, intakeId, lastStep, updatedAt };
+  const { service, area, areaLabel, photos, noPhoto, photoUrls, note, questions, phoneAsked, submitted, intakeId, lastStep, updatedAt } = latest;
+  return { service, area, areaLabel, photos, noPhoto, photoUrls: [...photoUrls], note, questions: [...questions], phoneAsked, submitted, intakeId, lastStep, updatedAt };
 }
 
 export function saveConversation(userId: string | null, context: Conversation) {
   context.updatedAt = Date.now();
+  fitState(context);
   if (!userId) return;
   sessions.delete(userId);
   sessions.set(userId, { ...context });
@@ -258,4 +265,19 @@ export function rememberPhotos(c: Conversation, urls: string[]) {
   const kept = [...c.photoUrls, ...urls.filter(isHttpUrl)].slice(-MAX_KEPT_PHOTOS);
   while (kept.length && JSON.stringify(kept).length > 1200) kept.shift();
   c.photoUrls = kept;
+}
+
+/** 고객이 직접 쓴 말을 접수 메모용으로 최근 4개까지 들고 있음. 전화번호·번지 같은 숫자는 가림 */
+export function rememberQuestion(c: Conversation, utterance: string) {
+  let text = utterance.replace(/\s+/g, " ").trim().replace(/\d(?:[\d\s().-]*\d){2,}/g, "***");
+  if (text.replace(/[\s*]/g, "").length < 2) return;
+  if (text.length > MAX_QUESTION_LENGTH) text = `${text.slice(0, MAX_QUESTION_LENGTH - 1)}…`;
+  if (c.questions.at(-1) === text) return;
+  c.questions = [...c.questions, text].slice(-MAX_QUESTIONS);
+  fitState(c);
+}
+
+// DB 한 줄은 2KB 미만이어야 함 — 넘칠 것 같으면 오래된 고객 말부터 뺌 (한글은 글자당 3바이트)
+function fitState(c: Conversation) {
+  while (c.questions.length && Buffer.byteLength(JSON.stringify(c)) > 1700) c.questions = c.questions.slice(1);
 }

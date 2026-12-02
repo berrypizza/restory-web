@@ -1,8 +1,8 @@
 import { after, NextResponse } from "next/server";
 import { SITE_URL } from "@/lib/landing-seo";
 import { services } from "@/lib/consultation-services";
-import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, saveConversation, type Conversation, type SkillRequest } from "./conversation";
-import { submitIntake } from "./intake";
+import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, rememberQuestion, saveConversation, type Conversation, type SkillRequest } from "./conversation";
+import { readPhoneNumber, submitIntake } from "./intake";
 import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, itemLabel, nextStep, PHONE_NUMBER, photoReadLead, stepView, type Choice, type Reply } from "./replies";
 import { readPhotos } from "./vision";
 
@@ -142,6 +142,7 @@ function answerWithIntake(phone: string, c: Conversation, userId: string | null,
     c.submitted = true;
     c.photoUrls = [];
     c.note = null;
+    c.questions = [];
     return {};
   };
   if (!callbackUrl) return finish(Date.now() + 3500).then(reply => respond(reply, c, userId, firstTurn));
@@ -201,6 +202,10 @@ export async function POST(request: Request) {
     if (extra !== undefined && c.updatedAt === 0) console.warn("KAKAO_CHATBOT_EXTRA_IGNORED", { type: typeof extra });
     firstTurn = c.updatedAt === 0;
     const attached = countAttachedPhotos(body, utterance);
+    // 버튼이 아니라 고객이 직접 쓴 말만 접수 메모용으로 남김 ("처음으로"는 아래에서 상태와 함께 지워짐)
+    if (!attached && !c.submitted && typeof body.action?.clientExtra?.pick !== "string" && !readPhoneNumber(utterance)) {
+      rememberQuestion(c, utterance);
+    }
     const direct = answerTurn(body, utterance, attached, c);
     const apiKey = process.env.OPENAI_API_KEY;
     const callbackUrl = kakaoCallbackUrl(body);
