@@ -53,8 +53,9 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
   }
 
   const step = nextStep(c);
-  // 요약 단계는 "담당자 연결하기" 버튼이 늘 가까이 있도록 카드를 다시 띄움
-  const repeatStep = c.lastStep === step && Boolean(reply.lead) && step !== "confirm";
+  // 같은 단계에서 질문만 오갔다면 카드는 다시 띄우지 않음 — 바로 위에 같은 카드가 있음
+  // (요약 카드는 사진·지역 등 내용이 바뀌었으면 새 요약으로, 품목 카드는 사진만 먼저 받았으면 질문을 다시 띄움)
+  const repeatStep = c.lastStep === step && Boolean(reply.lead) && !((step === "confirm" || step === "item") && reply.refresh);
   const greetOnCard = firstTurn && step === "item" && !reply.lead;
   const view = stepView(step, c, greetOnCard);
   c.lastStep = step;
@@ -67,7 +68,9 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
     label: choice.label, action: "block", blockId: choice.block ?? CHAT_BLOCK_ID, messageText: choice.message, extra: extra(choice),
   });
 
-  const lead = firstTurn && !greetOnCard ? [`${COUNSELOR_GREETING} 🙂`, reply.lead].filter(Boolean).join("\n") : reply.lead;
+  // 요약 단계에서 질문에 답했으면 번호만 보내면 된다는 걸 한 줄로 다시 알려 줌 (긴 요약 카드를 반복하지 않고)
+  const reminder = repeatStep && step === "confirm" && !/번호|사진/.test(reply.lead ?? "") ? "번호만 보내 주시면 바로 접수돼요 🙂" : undefined;
+  const lead = firstTurn && !greetOnCard ? [`${COUNSELOR_GREETING} 🙂`, reply.lead].filter(Boolean).join("\n") : [reply.lead, reminder].filter(Boolean).join("\n") || undefined;
   if (lead) outputs.push({ simpleText: { text: lead } });
   // 같은 단계에서 질문만 오갔다면 카드는 다시 띄우지 않고 버튼만 남김 (같은 카드 반복 방지)
   if (!repeatStep) {
@@ -82,7 +85,9 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
       : { textCard: card });
   }
 
-  const quickReplies = view.choices.filter(choice => choice.pick !== reply.hidePick).map(choiceAction);
+  // 카드에 이미 있는 버튼(사진 보내기 등)은 아래 빠른 답장에서 빼서 같은 버튼이 두 번 보이지 않게 함
+  const onCard = !repeatStep ? view.primary?.pick : undefined;
+  const quickReplies = view.choices.filter(choice => choice.pick !== reply.hidePick && choice.pick !== onCard).map(choiceAction);
   return body(outputs, quickReplies, [lead, view.title, view.text].filter(Boolean).join("\n\n"));
 }
 
@@ -115,7 +120,7 @@ function answerWithPhotoRead(callbackUrl: string, urls: string[], received: stri
       }),
       canFileIntake(c) ? saveIntake(c, null, deadline).catch(() => "failed") : null,
     ]);
-    const reply = { lead: photoReadLead(read, c, received) };
+    const reply = { lead: photoReadLead(read, c, received), refresh: true };
     // 판독 한 줄은 접수 메모에 참고로 남김 (고객이 고른 품목과 같을 때만)
     const observed = Boolean(read?.observation && read.item === c.service);
     if (observed && read) c.note = read.observation.slice(0, 120);

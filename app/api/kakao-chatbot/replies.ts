@@ -5,7 +5,8 @@ import { looksLikePhoneAttempt, readPhoneNumber } from "./intake";
 
 /*
  * 카카오톡 상담 흐름 — 한 번에 하나만 묻고, 모든 답은 버튼으로 고를 수 있게.
- *   ① 품목 → ② 사진(보안 사진 보내기 버튼) → ③ 지역 → 요약 확인 → ④ 휴대폰 번호 → 접수 완료
+ *   품목 → 1/3 사진(보안 사진 보내기 버튼) → 2/3 지역 → 3/3 요약과 번호 (요약 카드에서 바로 번호를 받음) → 접수 완료
+ * 카드 제목의 1/3·2/3·3/3은 남은 단계를 보여줌. 사진부터 보내면 품목은 사진을 읽어 채움.
  * 번호를 남기지 않으려는 고객은 언제든 담당자 채팅으로 바로 이어짐.
  * 고객이 어떤 순서로 말해도(사진 먼저, 지역 먼저) 받은 것은 채우고 빈 칸만 이어서 물어요.
  * 중간 질문(비용·일정 등)에는 한두 줄로 답하고 같은 단계 버튼을 다시 띄워요.
@@ -13,7 +14,8 @@ import { looksLikePhoneAttempt, readPhoneNumber } from "./intake";
 
 /** block이 있으면 그 블록(사진 보내기 플러그인)을 바로 엶 */
 export type Choice = { label: string; message: string; pick: string; block?: string };
-export type Reply = { lead?: string; handoff?: boolean; hidePick?: string; submitPhone?: string };
+/** refresh: 품목·지역·사진을 새로 받음 — 요약 카드는 새 내용으로, 품목 카드는 질문을 다시 보여줌 */
+export type Reply = { lead?: string; handoff?: boolean; hidePick?: string; submitPhone?: string; refresh?: boolean };
 /** primary: 카드 첫 버튼 · button: 상담원 연결 버튼 이름 · call: 전화 걸기 버튼 */
 export type StepView = { title: string; text: string; choices: Choice[]; button: string; primary?: Choice; call?: boolean };
 
@@ -26,10 +28,11 @@ export const PHOTO_BLOCK_ID = "6b102b07e3146b3ebc76c35f";
 export const CHAT_BLOCK_ID = "6b1030cab4d556da1826f364";
 export const PHONE_NUMBER = "1688-2957";
 const sendPhoto = (label = "📷 사진 보내기"): Choice => ({ label, message: "사진 보내기", pick: "photo:plugin", block: PHOTO_BLOCK_ID });
-const leavePhone: Choice = { label: "📞 번호 남기기", message: "번호 남길게요", pick: "phone:start" };
 
 export const COUNSELOR_LABEL = "리스토리 AI 상담사 리사";
 export const COUNSELOR_GREETING = `안녕하세요, ${COUNSELOR_LABEL}예요`;
+/** 인사 카드 제목 — 카톡 카드 한 줄(약 20자)에 들어가게 짧게 ("…리사예\n요"처럼 끊기지 않게) */
+const GREETING_TITLE = "안녕하세요, AI 상담사 리사예요";
 
 const ITEMS: readonly [Item, string][] = [
   ["doors", "싱크대 문짝"], ["upper", "상부장 처짐"], ["lower", "하부장 밑판"], ["counter", "상판 크랙"],
@@ -37,17 +40,28 @@ const ITEMS: readonly [Item, string][] = [
 ];
 const AREAS = ["서울", "인천", "경기", "그 외 지역"] as const;
 
-/** 사진 카드에 넣는 짧은 금액 — 숫자로 말할 수 있는 품목만 (자세한 금액은 물어보면 답함) */
+/*
+ * 사진 카드에 넣는 짧은 금액 — 사이트에 공개된 금액이 있는 품목만 (자세한 금액은 물어보면 답함).
+ * 문짝은 작업 사례(lib/case-data.tsx) 금액, 의자는 식당 의자 랜딩의 "개당 3만원~" 기준.
+ */
 const SHORT_PRICE: Partial<Record<Exclude<Item, "other">, string>> = {
   upper: "처짐 정도에 따라 25~35만 원 (부가세 별도)",
   counter: "30~50만 원 (부가세 별도)",
+  doors: "최근 사례 기준 주방 전체 70~100만 원대",
+  chairs: "식당·카페 의자 개당 3만 원부터",
+};
+/** 비용을 물으면 하는 답 — 사이트 품목 목록(cost)보다 숫자가 있는 봇 전용 답을 먼저 씀 */
+const PRICE_ANSWER: Partial<Record<Exclude<Item, "other">, string>> = {
+  doors: "최근 작업 사례 기준으로 문짝 몇 장은 10~30만 원대, 주방 전체는 대부분 70~100만 원대였어요. 문짝 수와 자재에 따라 달라지고 최종 금액은 실측 후 정해요.",
+  chairs: "식당·카페 의자 기준 개당 3만 원부터예요. 수량과 가죽을 바꿀 부분에 따라 달라요.",
 };
 
 const OTHER_GUIDE = {
   overview: "어떤 가구든 사진으로 먼저 살펴볼게요.",
   photos: "가구 전체 한 장, 불편한 부분 가까이 한 장이면 충분해요.",
 };
-const HOW_TO_SEND = "아래 ‘📷 사진 보내기’를 누르면 앨범에서 바로 골라 보낼 수 있어요.";
+// 단계마다 버튼 이름이 달라서(사진 보내기·사진부터 보낼게요·사진 추가) 📷 표시로 가리킴
+const HOW_TO_SEND = "아래 📷 버튼을 누르면 앨범에서 바로 골라 보낼 수 있어요.";
 // 사진 보내기 버튼(보안 이미지)은 휴대폰에서만 열림 — 말풍선 안내에는 PC 방법도 덧붙임
 const HOW_TO_SEND_ANY = `${HOW_TO_SEND}\nPC에서는 입력창 아래 파일 버튼으로 보내 주세요.`;
 
@@ -100,6 +114,7 @@ function findItem(text: string): { item: Item; label?: string } | null {
 
 // 동네 이름만 말한 경우(예: 가정동이요) — 가구 부위 같은 말은 빼고, 숫자가 섞인 상세 주소는 받지 않음
 const PLACE_ONLY = /^([가-힣]{1,8}(?:\s[가-힣]{1,8})?(?:동|구|시|군|읍|면|리))(?:이요|요|이에요|예요|입니다|에요|쪽이요|쪽|에 살아요|살아요)?$/;
+const AREA_WITH_DISTRICT = /^[가-힣]{2,8}(?: (?:[가-힣]{1,7}(?:시|구|군|동|읍|면|리)|(?!근처|부근|지역|쪽|인데|가능)[가-힣]{2,3})){1,2}$/;
 const NOT_PLACE = /(?:다리|머리|소리|유리|거리|자리|모서리|몇시|작동|자동|이동|구동|전동|수동|무리|정리|수리|처리|서랍|가구|도구|입구|문구)$/;
 
 export function nextStep(c: Conversation): Step {
@@ -120,13 +135,19 @@ function summary(c: Conversation) {
   ].join("\n");
 }
 
+/** 번호를 받는 카드 문구 — 요약 카드와 번호 카드가 같이 씀 */
+const PHONE_ASK = "채팅창에 번호만 적어 보내 주세요.\n예) 010-1234-5678";
+const PHONE_CONSENT = "번호는 상담 연락과 방문 일정 안내에만 써요. 보내 주시면 이 용도에 동의하신 걸로 할게요.";
+
 export function stepView(step: Step, c: Conversation, greeting: boolean): StepView {
   const help = "상담원과 바로 대화";
+  // 사진을 아직 안 받았으면 품목보다 사진을 먼저 받아도 됨 — 사진을 읽어 품목을 채움
   if (step === "item") return {
-    title: greeting ? COUNSELOR_GREETING : "어떤 가구를 고칠까요?",
+    title: greeting ? GREETING_TITLE : "어떤 가구를 고칠까요?",
     text: greeting
-      ? "사진을 보내 주시면 담당자가 직접 보고 수리 방법과 비용을 알려드려요.\n어떤 가구를 고칠까요?"
-      : "고를 게 없으면 ‘기타 가구’를 눌러 주세요.",
+      ? "사진만 보내 주시면 담당자가 직접 보고 수리 방법과 비용을 알려드려요.\n어떤 가구를 고칠까요?"
+      : c.photos ? "고를 게 없으면 ‘기타 가구’를 눌러 주세요." : "고를 게 없으면 ‘기타 가구’를 누르거나 사진부터 보내 주세요.",
+    primary: c.photos ? undefined : sendPhoto("📷 사진부터 보내기"),
     choices: [
       ...(c.photos ? [] : [sendPhoto("📷 사진부터 보낼게요")]),
       ...ITEMS.map(([key, label]) => ({ label, message: label, pick: `item:${key}` })),
@@ -141,7 +162,7 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
     const price = item === "other" ? undefined : SHORT_PRICE[item];
     if (price) paragraphs.push(`💰 ${price}`);
     return {
-      title: `${itemName(c)} · 사진을 보내 주세요`,
+      title: "1/3 · 사진을 보내 주세요",
       text: fit(paragraphs),
       primary: sendPhoto(),
       choices: [
@@ -153,23 +174,21 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
     };
   }
   if (step === "area") return {
-    title: "어느 지역인가요?",
-    text: "구·동까지 적어 주시면 방문 일정 안내가 더 빨라요.\n예) 인천 서구, 수원 영통",
+    title: "2/3 · 어느 지역인가요?",
+    text: "동네 이름만 적어 주셔도 돼요.\n예) 인천 서구, 수원 영통",
     choices: AREAS.map(label => ({ label, message: label, pick: `area:${label}` })),
     button: help,
   };
+  const edits: Choice[] = [
+    { label: "품목 바꾸기", message: "품목 바꿀게요", pick: "edit:item" },
+    { label: "지역 바꾸기", message: "지역 바꿀게요", pick: "edit:area" },
+  ];
+  // 예전 "번호 남기기" 버튼으로 온 경우 — 요약 없이 번호만 다시 물음
   if (step === "phone") return {
-    title: "연락받으실 번호를 알려 주세요 📱",
-    text: [
-      "채팅창에 번호만 적어 보내 주세요.\n예) 010-1234-5678",
-      "번호는 상담 연락과 방문 일정 안내에만 써요. 보내 주시면 이 용도에 동의하신 걸로 할게요.",
-    ].join("\n\n"),
-    choices: [
-      { label: "품목 바꾸기", message: "품목 바꿀게요", pick: "edit:item" },
-      { label: "지역 바꾸기", message: "지역 바꿀게요", pick: "edit:area" },
-    ],
-    // 번호 없이 하려면 카드 버튼 한 번으로 바로 담당자 채팅
-    button: "카톡으로만 상담할게요",
+    title: "3/3 · 연락처를 알려 주세요",
+    text: `${PHONE_ASK}\n\n${PHONE_CONSENT}`,
+    choices: edits,
+    button: "번호 없이 카톡 상담",
   };
   if (step === "done") return {
     title: "접수됐어요 ✅",
@@ -178,17 +197,16 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
     button: "카톡으로 상담",
     call: true,
   };
+  // 요약 카드에서 바로 번호를 받음 — "번호 남기기"를 한 번 더 누르는 단계 없이
   return {
-    title: "이 내용으로 접수할게요",
-    text: `${summary(c)}\n\n번호를 남겨 주시면 담당자가 ${c.photos ? "사진을 보고 " : "내용을 확인하고 "}수리 방법과 비용을 알려드려요.`,
-    primary: leavePhone,
-    choices: [
-      leavePhone,
-      { label: "품목 바꾸기", message: "품목 바꿀게요", pick: "edit:item" },
-      { label: "지역 바꾸기", message: "지역 바꿀게요", pick: "edit:area" },
-      sendPhoto("📷 사진 추가"),
-    ],
-    button: "카톡으로 상담",
+    title: "3/3 · 연락처를 알려 주세요",
+    text: [
+      summary(c),
+      `담당자가 ${c.photos ? "사진을 보고 " : "내용을 확인하고 "}수리 방법과 비용을 알려드릴게요.\n${PHONE_ASK}`,
+      PHONE_CONSENT,
+    ].join("\n\n"),
+    choices: [...edits, sendPhoto("📷 사진 추가")],
+    button: "번호 없이 카톡 상담",
   };
 }
 
@@ -203,7 +221,7 @@ function fit(paragraphs: string[], limit = 380) {
 function skippedGuide(c: Conversation) {
   if (!c.service || c.service === "other" || (!c.photos && !c.noPhoto)) return undefined;
   const guide = services[c.service];
-  return `${guide.overview}\n💰 ${guide.cost}`;
+  return `${guide.overview}\n💰 ${PRICE_ANSWER[c.service] ?? guide.cost}`;
 }
 
 export function fallback(c?: Conversation): Reply {
@@ -297,8 +315,9 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     if (c.submitted) return { lead: `번호를 바꾸시려면 담당자에게 알려 주세요. 급하시면 ${PHONE_NUMBER}로 전화 주세요.` };
     return { lead: "번호는 마지막에 받을게요. 먼저 아래 내용부터 알려 주세요." };
   }
-  if (nextStep(c) === "phone" && !attached && looksLikePhoneAttempt(utterance)) {
-    return { lead: "번호를 다시 확인해 주세요. 예) 010-1234-5678" };
+  // 번호를 받는 단계(요약 카드·번호 카드)에서 자리수가 모자라거나 남는 번호는 다시 물음
+  if ((nextStep(c) === "phone" || nextStep(c) === "confirm") && !attached && looksLikePhoneAttempt(utterance)) {
+    return { lead: "번호 자리수가 맞지 않아요. 다시 한 번 확인해 주세요.\n예) 010-1234-5678" };
   }
 
   if (/다른품목|품목(?:을)?바꿀|품목변경|잘못골랐/.test(text)) return applyPick("edit:item", c);
@@ -355,8 +374,9 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     c.area = area.kind;
     // "인천 서구"처럼 짧게 지역만 적었으면 구·동까지 남김 (숫자가 섞인 상세 주소는 남기지 않음)
     const spoken = utterance.trim().replace(/\s+/g, " ").replace(/(?:이요|이에요|예요|입니다|요)$/, "");
-    // 뒤에 붙은 말이 시·구·동 이름일 때만 함께 남김 ("부산인데 가능한가요"는 "부산"만)
-    c.areaLabel = spoken.length <= 20 && /^[가-힣]{2,8}(?: [가-힣]{1,7}(?:시|구|군|동|읍|면|리)){1,2}$/.test(spoken) && spoken.includes(area.label) ? spoken : area.label;
+    // 뒤에 붙은 말이 시·구·동 이름이거나 "수원 영통"처럼 두세 글자 동네 이름일 때만 함께 남김
+    // ("부산인데 가능한가요"는 "부산"만, "서울 근처"는 "서울"만)
+    c.areaLabel = spoken.length <= 20 && AREA_WITH_DISTRICT.test(spoken) && spoken.includes(area.label) ? spoken : area.label;
     place = c.areaLabel;
     consumed = true;
   } else if (!attached && !found) {
@@ -371,7 +391,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   if (place && before !== "area" && nextStep(c) !== "confirm") acks.push(`📍 ${place}${ro(place)} 받아 둘게요.`);
   const tail = alsoItems.length ? `${alsoItems.map(also).join(", ")} 함께 적어 둘게요. 담당자가 같이 봐 드려요.` : undefined;
-  const say = (lead?: string): Reply => ({ lead: [...acks, lead, tail].filter(Boolean).join("\n") || undefined });
+  const say = (lead?: string): Reply => ({ lead: [...acks, lead, tail].filter(Boolean).join("\n") || undefined, refresh: consumed || undefined });
 
   // ── 중간 질문에는 한두 줄로 답하고 흐름은 그대로 ──
   const guide = c.service && c.service !== "other" ? services[c.service] : null;
@@ -381,7 +401,12 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   if (/출장비|방문비/.test(text)) return say("출장비는 지역과 작업 내용을 보고 견적에 함께 안내해 드려요.");
   if (/가격|비용|견적|얼마|금액|단가/.test(text)) {
-    if (guide) return say(`💰 ${guide.cost}`);
+    if (guide && c.service && c.service !== "other") {
+      const answer = PRICE_ANSWER[c.service] ?? guide.cost;
+      // 숫자로 말할 수 없는 품목은 "달라요"로 끝내지 않고 누가 금액을 알려 주는지까지 말함
+      const next = /\d/.test(answer) ? "" : ` 담당자가 ${c.noPhoto ? "내용을 확인하고" : "사진을 보고"} 금액을 알려드려요.`;
+      return say(`💰 ${answer}${next}`);
+    }
     if (c.service === "other") return say(`${topic(itemName(c))} 담당자가 ${c.noPhoto ? "확인하고" : "사진을 보고"} 예상 비용을 알려드려요.`);
     return say("품목마다 달라요. 어떤 가구인지 고르시면 바로 알려드릴게요.");
   }
@@ -460,8 +485,10 @@ export function photoReadLead(read: { item: Item | null; observation: string } |
   const lines = [received];
   // 고객이 고른 품목과 사진 판독이 다르면 판독 문장은 빼고 고객 선택을 따름
   if (read?.observation && read.item === c.service) lines.push(read.observation);
+  // 사진을 보고 품목을 정했으면 무엇으로 적었는지 알려 줌 — 다르면 요약 카드에서 바꿀 수 있음
+  if (!knewItem && c.service) lines.push(`품목은 ‘${itemName(c)}’${ro(itemName(c))} 적어 둘게요.`);
   if (c.service === "upper") lines.push("처진 장은 사용을 멈추고 아래에서 떨어져 주세요.");
+  // 품목을 모르면 아래 "어떤 가구를 고칠까요?" 카드가 물음
   if (c.service) lines.push("정확한 상태와 비용은 담당자가 직접 보고 알려드릴게요.");
-  else if (!knewItem) lines.push("어떤 가구인지 아래에서 골라 주세요.");
   return lines.join("\n");
 }
