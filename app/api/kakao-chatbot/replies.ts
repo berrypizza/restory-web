@@ -52,7 +52,7 @@ const SHORT_PRICE: Partial<Record<Exclude<Item, "other">, string>> = {
 };
 /** 비용을 물으면 하는 답 — 사이트 품목 목록(cost)보다 숫자가 있는 봇 전용 답을 먼저 씀 */
 const PRICE_ANSWER: Partial<Record<Exclude<Item, "other">, string>> = {
-  doors: "최근 작업 사례 기준으로 문짝 몇 장은 10~30만 원대, 주방 전체는 대부분 70~100만 원대였어요. 문짝 수와 자재에 따라 달라지고 최종 금액은 실측 후 정해요.",
+  doors: "최근 사례로는 문짝 몇 장이면 10~30만 원대, 주방 전체는 대부분 70~100만 원대였어요. 최종 금액은 문짝 수와 자재를 직접 보고 정해요.",
   chairs: "식당·카페 의자 기준 개당 3만 원부터예요. 수량과 가죽을 바꿀 부분에 따라 달라요.",
 };
 
@@ -157,10 +157,10 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
   if (step === "photo") {
     const item = c.service ?? "other";
     const guide = item === "other" ? OTHER_GUIDE : services[item];
-    // 버튼 설명은 빼고, 금액은 숫자로 말할 수 있는 품목만 짧게
+    // 버튼 설명은 빼고, 금액은 숫자로 말할 수 있는 품목만 짧게 — 없으면 사진을 보내면 무엇을 받는지 알려 줌
     const paragraphs = [guide.overview, `📷 ${guide.photos}`];
     const price = item === "other" ? undefined : SHORT_PRICE[item];
-    if (price) paragraphs.push(`💰 ${price}`);
+    paragraphs.push(`💰 ${price ?? "사진을 보고 담당자가 예상 비용을 알려드려요."}`);
     return {
       title: "1/3 · 사진을 보내 주세요",
       text: fit(paragraphs),
@@ -175,7 +175,7 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
   }
   if (step === "area") return {
     title: "2/3 · 어느 지역인가요?",
-    text: "동네 이름만 적어 주셔도 돼요.\n예) 인천 서구, 수원 영통",
+    text: "방문할 수 있는 곳인지 확인할게요. 동네 이름만 적어 주셔도 돼요.\n예) 인천 서구, 수원 영통",
     choices: AREAS.map(label => ({ label, message: label, pick: `area:${label}` })),
     button: help,
   };
@@ -217,15 +217,15 @@ function fit(paragraphs: string[], limit = 380) {
   return kept.join("\n\n");
 }
 
-/** 사진을 먼저 받아 사진 안내 카드를 건너뛸 때 — 품목 설명(상부장은 안전 안내 포함)과 비용을 한 번은 보여줌 */
+/** 사진을 먼저 받아 사진 안내 카드를 건너뛸 때 — 품목 설명(상부장은 안전 안내 포함)과 사진 카드와 같은 짧은 비용을 한 번은 보여줌 */
 function skippedGuide(c: Conversation) {
   if (!c.service || c.service === "other" || (!c.photos && !c.noPhoto)) return undefined;
   const guide = services[c.service];
-  return `${guide.overview}\n💰 ${PRICE_ANSWER[c.service] ?? guide.cost}`;
+  return `${guide.overview}\n💰 ${SHORT_PRICE[c.service] ?? PRICE_ANSWER[c.service] ?? guide.cost}`;
 }
 
 export function fallback(c?: Conversation): Reply {
-  return { lead: `네, 그 부분은 담당자가 ${c?.noPhoto ? "확인하고" : "사진을 보고"} 정확히 알려드릴게요.` };
+  return { lead: `그 부분은 담당자가 ${c?.noPhoto ? "확인하고" : "사진을 보고"} 정확히 알려드릴게요.` };
 }
 
 const restartCommands = new Set(["처음으로", "처음부터", "시작", "시작하기", "홈", "새상담", "다른품목상담"]);
@@ -315,9 +315,9 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     if (c.submitted) return { lead: `번호를 바꾸시려면 담당자에게 알려 주세요. 급하시면 ${PHONE_NUMBER}로 전화 주세요.` };
     return { lead: "번호는 마지막에 받을게요. 먼저 아래 내용부터 알려 주세요." };
   }
-  // 번호를 받는 단계(요약 카드·번호 카드)에서 자리수가 모자라거나 남는 번호는 다시 물음
+  // 번호를 받는 단계(요약 카드·번호 카드)에서 자릿수가 모자라거나 남는 번호는 다시 물음
   if ((nextStep(c) === "phone" || nextStep(c) === "confirm") && !attached && looksLikePhoneAttempt(utterance)) {
-    return { lead: "번호 자리수가 맞지 않아요. 다시 한 번 확인해 주세요.\n예) 010-1234-5678" };
+    return { lead: "번호 자릿수가 맞지 않아요. 다시 한 번 확인해 주세요.\n예) 010-1234-5678" };
   }
 
   if (/다른품목|품목(?:을)?바꿀|품목변경|잘못골랐/.test(text)) return applyPick("edit:item", c);
@@ -465,9 +465,11 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (consumed || alsoItems.length) return say();
 
   if (greetings.has(text) || !text) return {};
-  if (/^(?:감사(?:합니다|해요)?|고마워요|고맙습니다|네|넵|알겠습니다|알겠어요|ㅇㅋ|오케이)$/.test(text)) {
+  if (/^(?:감사(?:합니다|해요)?|고마워요|고맙습니다|네|넵|알겠습니다|알겠어요|ㅇㅋ|오케이|ok|okay|ㅋ+|ㅎ+)$/.test(text)) {
     return { lead: "언제든 편하게 물어보세요 🙂" };
   }
+  // 자모·영문만 친 말(예: ㅁㄴㅇㄹ, asdf)에는 아는 척 답하지 않음 — 아래에 지금 할 일을 한 줄로 다시 알려 줌
+  if (!/[가-힣0-9]/.test(text) && /[ㄱ-ㅎㅏ-ㅣa-z]/.test(text) && text.length <= 20) return { lead: "제가 잘 알아듣지 못했어요." };
   return null;
 }
 

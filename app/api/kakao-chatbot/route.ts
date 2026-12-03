@@ -39,8 +39,9 @@ function respond(reply: Reply, c: Conversation, userId: string | null, firstTurn
   return NextResponse.json(skillResponse(reply, c, firstTurn, () => store(userId, c)));
 }
 
-/** 단계별 한 줄 안내 — 사진·지역·번호 단계에서 다른 질문에 답한 뒤 붙임 */
+/** 단계별 한 줄 안내 — 품목·사진·지역·번호 단계에서 다른 질문에 답한 뒤 붙임 */
 const STEP_NUDGE: Partial<Record<Step, { skip: RegExp; text: string }>> = {
+  item: { skip: /가구|품목|골라/, text: "고칠 가구를 아래에서 골라 주세요 🙂" },
   photo: { skip: /사진|📷/, text: "사진을 보내 주시면 바로 이어서 볼게요 🙂" },
   area: { skip: /지역|동네|어디/, text: "지역만 알려 주시면 바로 이어서 안내할게요 🙂" },
   confirm: { skip: /번호|사진/, text: "번호만 보내 주시면 바로 접수돼요 🙂" },
