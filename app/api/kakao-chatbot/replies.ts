@@ -47,12 +47,12 @@ const AREAS = ["서울", "인천", "경기", "그 외 지역"] as const;
 const SHORT_PRICE: Partial<Record<Exclude<Item, "other">, string>> = {
   upper: "처짐 정도에 따라 25~35만 원 (부가세 별도)",
   counter: "30~50만 원 (부가세 별도)",
-  doors: "최근 사례 기준 주방 전체 70~100만 원대",
+  doors: "주방 전체는 대부분 70~100만 원대",
   chairs: "식당·카페 의자 개당 3만 원부터",
 };
 /** 비용을 물으면 하는 답 — 사이트 품목 목록(cost)보다 숫자가 있는 봇 전용 답을 먼저 씀 */
 const PRICE_ANSWER: Partial<Record<Exclude<Item, "other">, string>> = {
-  doors: "최근 사례로는 문짝 몇 장이면 10~30만 원대, 주방 전체는 대부분 70~100만 원대였어요. 최종 금액은 문짝 수와 자재를 직접 보고 정해요.",
+  doors: "최근 사례로는 문짝 몇 장이면 10~30만 원대, 주방 전체는 대부분 70~100만 원대였어요. 최종 금액은 문짝 수와 자재를 보고 정해요.",
   chairs: "식당·카페 의자 기준 개당 3만 원부터예요. 수량과 가죽을 바꿀 부분에 따라 달라요.",
 };
 
@@ -139,7 +139,8 @@ function summary(c: Conversation) {
 
 /** 번호를 받는 카드 문구 — 요약 카드와 번호 카드가 같이 씀 */
 const PHONE_ASK = "채팅창에 번호만 적어 보내 주세요.\n예) 010-1234-5678";
-const PHONE_CONSENT = "번호는 상담 연락과 방문 일정 안내에만 써요. 보내 주시면 이 용도에 동의하신 걸로 할게요.";
+// 좁은 카드(PC 카톡)에서 "써요."만 다음 줄로 넘어가지 않게 뜻이 끊기는 자리에서 줄을 바꿈
+const PHONE_CONSENT = "번호는 상담 연락과 방문 일정\n안내에만 써요. 보내 주시면 이 용도에 동의하신 걸로 할게요.";
 
 export function stepView(step: Step, c: Conversation, greeting: boolean): StepView {
   const help = "상담원과 바로 대화";
@@ -148,7 +149,7 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
     title: greeting ? GREETING_TITLE : "어떤 가구를 고칠까요?",
     text: greeting
       ? "사진만 보내 주시면 담당자가 직접 보고 수리 방법과 비용을 알려드려요.\n어떤 가구를 고칠까요?"
-      : c.photos ? "고를 게 없으면 ‘기타 가구’를 눌러 주세요." : "고를 게 없으면 ‘기타 가구’를 누르거나 사진부터 보내 주세요.",
+      : c.photos ? "없으면 ‘기타 가구’를 눌러 주세요." : "고를 게 없으면 ‘기타 가구’를 누르거나 사진부터 보내 주세요.",
     primary: c.photos ? undefined : sendPhoto("📷 사진부터 보내기"),
     choices: [
       ...(c.photos ? [] : [sendPhoto("📷 사진부터 보낼게요")]),
@@ -162,7 +163,7 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
     // 버튼 설명은 빼고, 금액은 숫자로 말할 수 있는 품목만 짧게 — 없으면 사진을 보내면 무엇을 받는지 알려 줌
     const paragraphs = [guide.overview, `📷 ${guide.photos}`];
     const price = item === "other" ? undefined : SHORT_PRICE[item];
-    paragraphs.push(`💰 ${price ?? "사진을 보고 예상 비용을 알려드려요."}`);
+    paragraphs.push(`💰 ${price ?? "사진으로 예상 비용을 알려드려요."}`);
     return {
       title: "1/3 · 사진을 보내 주세요",
       text: fit(paragraphs),
