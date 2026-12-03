@@ -18,7 +18,7 @@ export type SkillRequest = Attachments & {
 };
 
 // 다음 답에 필요한 것만 보관. 상세 주소, 전화번호는 담지 않음 — 지역은 이름만.
-// 사진 주소는 접수할 때 사진을 함께 넘기려고 최근 3장만 잠시 들고 있다가 접수하면 지움 (카카오 사진 주소는 10분 뒤 만료).
+// 사진 주소는 접수함에 사진을 올리려고 최근 3장만 잠시 들고 있다가 올리면 지움 (카카오 사진 주소는 10분 뒤 만료).
 // 고객이 직접 쓴 말은 접수 메모에 붙이려고 최근 4개(숫자는 가림)만 잠시 들고 있다가 접수하면 지움.
 export type Item = Service | "other";
 export type Step = "item" | "photo" | "area" | "confirm" | "phone" | "done";
@@ -31,6 +31,8 @@ export type Conversation = {
   photos: number;
   noPhoto: boolean;
   photoUrls: string[];
+  /** 접수함에 이미 올린 사진 장수 (사진이 오면 번호 전에도 접수를 만듦) */
+  filedPhotos: number;
   note: string | null;
   questions: string[];
   phoneAsked: boolean;
@@ -41,7 +43,7 @@ export type Conversation = {
 };
 
 export function newConversation(): Conversation {
-  return { service: null, otherLabel: null, area: null, areaLabel: null, photos: 0, noPhoto: false, photoUrls: [], note: null, questions: [],
+  return { service: null, otherLabel: null, area: null, areaLabel: null, photos: 0, noPhoto: false, photoUrls: [], filedPhotos: 0, note: null, questions: [],
     phoneAsked: false, submitted: false, intakeId: null, lastStep: null, updatedAt: 0 };
 }
 
@@ -76,7 +78,7 @@ function normalize(value: unknown): unknown {
     service: nullable(raw.service), otherLabel: nullable(raw.otherLabel) ?? null, area: nullable(raw.area), areaLabel: nullable(raw.areaLabel),
     photos: num(raw.photos), noPhoto: bool(raw.noPhoto), lastStep: nullable(raw.lastStep), updatedAt: num(raw.updatedAt),
     // 예전 형식으로 저장된 상태도 이어지도록 새 칸은 기본값으로 채움
-    photoUrls: list(raw.photoUrls), note: nullable(raw.note) ?? null, questions: list(raw.questions),
+    photoUrls: list(raw.photoUrls), filedPhotos: num(raw.filedPhotos) ?? 0, note: nullable(raw.note) ?? null, questions: list(raw.questions),
     phoneAsked: bool(raw.phoneAsked) ?? false, submitted: bool(raw.submitted) ?? false, intakeId: nullable(raw.intakeId) ?? null,
   };
 }
@@ -93,6 +95,7 @@ function isRecent(value: unknown): value is Conversation {
     && typeof data.photos === "number" && Number.isInteger(data.photos) && data.photos >= 0 && data.photos < 100
     && typeof data.noPhoto === "boolean"
     && Array.isArray(data.photoUrls) && data.photoUrls.length <= MAX_KEPT_PHOTOS && data.photoUrls.every(isHttpUrl)
+    && typeof data.filedPhotos === "number" && Number.isInteger(data.filedPhotos) && data.filedPhotos >= 0 && data.filedPhotos <= 6
     && (data.note === null || (typeof data.note === "string" && data.note.length <= 120))
     && Array.isArray(data.questions) && data.questions.length <= MAX_QUESTIONS
     && data.questions.every(q => typeof q === "string" && q.length <= MAX_QUESTION_LENGTH)
@@ -131,8 +134,8 @@ export async function readConversation(userId: string | null, buttonContext: unk
   const candidates = [normalize(buttonContext), userId ? sessions.get(userId) : undefined, normalize(stored)].filter(isRecent);
   const latest = candidates.sort((a, b) => b.updatedAt - a.updatedAt)[0];
   if (!latest) return newConversation();
-  const { service, otherLabel, area, areaLabel, photos, noPhoto, photoUrls, note, questions, phoneAsked, submitted, intakeId, lastStep, updatedAt } = latest;
-  return { service, otherLabel, area, areaLabel, photos, noPhoto, photoUrls: [...photoUrls], note, questions: [...questions], phoneAsked, submitted, intakeId, lastStep, updatedAt };
+  const { service, otherLabel, area, areaLabel, photos, noPhoto, photoUrls, filedPhotos, note, questions, phoneAsked, submitted, intakeId, lastStep, updatedAt } = latest;
+  return { service, otherLabel, area, areaLabel, photos, noPhoto, photoUrls: [...photoUrls], filedPhotos, note, questions: [...questions], phoneAsked, submitted, intakeId, lastStep, updatedAt };
 }
 
 export function saveConversation(userId: string | null, context: Conversation) {

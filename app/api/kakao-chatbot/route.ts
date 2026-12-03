@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { SITE_URL } from "@/lib/landing-seo";
 import { services } from "@/lib/consultation-services";
 import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, rememberQuestion, saveConversation, type Conversation, type SkillRequest } from "./conversation";
-import { readPhoneNumber, submitIntake } from "./intake";
+import { canFileIntake, readPhoneNumber, saveIntake } from "./intake";
 import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, itemName, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, stepView, type Choice, type Reply } from "./replies";
 import { readPhotos } from "./vision";
 
@@ -29,6 +30,8 @@ const SYSTEM_PROMPT = `너는 ${COUNSELOR_LABEL}다. 카카오톡에서 가구 �
 상부장이 떨어질 위험이 있으면 사용을 멈추고 장 아래를 피하도록 안내한다. 인사, 맺음말, 마크다운, 대괄호, 버튼 이름은 쓰지 않는다.`;
 
 type Output = Record<string, unknown>;
+/** 접수함에 올린 내용이 바뀌었는지 보는 값 */
+const draftKey = (c: Conversation) => JSON.stringify([c.service, c.otherLabel, c.areaLabel, c.photos, c.noPhoto, c.note, c.questions]);
 
 function respond(reply: Reply, c: Conversation, userId: string | null, firstTurn: boolean) {
   return NextResponse.json(skillResponse(reply, c, firstTurn, () => store(userId, c)));
@@ -103,16 +106,21 @@ function body(outputs: Output[], quickReplies: Output[], answer: string) {
  */
 function answerWithPhotoRead(callbackUrl: string, urls: string[], received: string, c: Conversation, userId: string | null, firstTurn: boolean, apiKey: string) {
   after(async () => {
-    let read = null;
-    try {
-      read = await readPhotos(urls, apiKey);
-    } catch (error) {
-      console.error("KAKAO_CHATBOT_PHOTO_READ_ERROR", { reason: error instanceof Error ? error.name : "UnknownError" });
-    }
+    const deadline = Date.now() + 20_000;
+    // 사진을 읽는 동안 접수함에도 사진과 함께 올림 — 고객이 번호 없이 상담원 채팅으로 넘어가도 접수가 남음
+    const [read] = await Promise.all([
+      readPhotos(urls, apiKey).catch(error => {
+        console.error("KAKAO_CHATBOT_PHOTO_READ_ERROR", { reason: error instanceof Error ? error.name : "UnknownError" });
+        return null;
+      }),
+      canFileIntake(c) ? saveIntake(c, null, deadline).catch(() => "failed") : null,
+    ]);
     const reply = { lead: photoReadLead(read, c, received) };
     // 판독 한 줄은 접수 메모에 참고로 남김 (고객이 고른 품목과 같을 때만)
-    if (read?.observation && read.item === c.service) c.note = read.observation.slice(0, 120);
+    const observed = Boolean(read?.observation && read.item === c.service);
+    if (observed && read) c.note = read.observation.slice(0, 120);
     await sendCallback(callbackUrl, skillResponse(reply, c, firstTurn, () => saveConversation(userId, c)), userId, c);
+    if (observed && canFileIntake(c)) await saveIntake({ ...c }, null, deadline, false).catch(() => null);
   });
   return NextResponse.json({ version: "2.0", useCallback: true, data: { text: PHOTO_WAIT_TEXT } });
 }
@@ -137,7 +145,7 @@ async function sendCallback(callbackUrl: string, payload: unknown, userId: strin
  */
 function answerWithIntake(phone: string, c: Conversation, userId: string | null, firstTurn: boolean, callbackUrl: string | null) {
   const finish = async (deadline: number): Promise<Reply> => {
-    const result = await submitIntake(c, phone, deadline).catch(() => "failed" as const);
+    const result = await saveIntake(c, phone, deadline).catch(() => "failed" as const);
     if (result === "failed") return { lead: INTAKE_FAILED_TEXT, handoff: true };
     c.submitted = true;
     c.photoUrls = [];
@@ -199,6 +207,7 @@ export async function POST(request: Request) {
     userId = typeof id === "string" && id.trim() ? id : null;
     const extra = body.action?.clientExtra?.consultation;
     c = await readConversation(userId, extra);
+    const filedBefore = draftKey(c);
     // 버튼 상태가 이어지는지 확인용 — 내용은 남기지 않고 모양만 기록
     if (extra !== undefined && c.updatedAt === 0) console.warn("KAKAO_CHATBOT_EXTRA_IGNORED", { type: typeof extra });
     firstTurn = c.updatedAt === 0;
@@ -212,12 +221,21 @@ export async function POST(request: Request) {
     const callbackUrl = kakaoCallbackUrl(body);
     const photoUrls = attached ? extractPhotoUrls(body, utterance) : [];
     if (photoUrls.length && !c.submitted) rememberPhotos(c, photoUrls);
+    // 접수 번호는 답하기 전에 정해 둠 — 버튼에 실린 상태로 다음 요청이 와도 같은 접수를 고침
+    if (canFileIntake(c)) c.intakeId ??= randomUUID();
+    // 사진 없는 차례에 상담 내용이 바뀌었으면 응답 뒤 접수함 내용도 고침 (사진은 사진 차례·번호 차례에만 올림)
+    const updateDraft = () => {
+      if (!canFileIntake(c) || draftKey(c) === filedBefore) return;
+      const snapshot = { ...c, questions: [...c.questions], photoUrls: [...c.photoUrls] };
+      after(() => saveIntake(snapshot, null, Date.now() + 8000, false).then(() => undefined));
+    };
     if (direct?.submitPhone) return answerWithIntake(direct.submitPhone, c, userId, firstTurn, callbackUrl);
     if (direct && callbackUrl && apiKey && photoUrls.length) {
       // 받은 상태는 먼저 저장해 두어 판독 중에 온 다음 메시지도 이어지게 함
       saveConversation(userId, c);
       return answerWithPhotoRead(callbackUrl, photoUrls, direct.lead ?? "사진 잘 받았어요 👍", c, userId, firstTurn, apiKey);
     }
+    updateDraft();
     if (direct) return respond(direct, c, userId, firstTurn);
     if (!apiKey) return respond(fallback(c), c, userId, firstTurn);
 
