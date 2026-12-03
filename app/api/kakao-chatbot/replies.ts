@@ -236,7 +236,9 @@ export function fallback(c?: Conversation, utterance = ""): Reply {
 
 const restartCommands = new Set(["처음으로", "처음부터", "시작", "시작하기", "홈", "새상담", "다른품목상담"]);
 const greetings = new Set(["안내", "사용안내", "help", "안녕", "안녕하세요", "하이", "문의", "문의가능", "상담", "상담가능",
-  "상담접수", "상담신청", "접수", "접수하기", "견적문의", "견적요청", "사진상담", "ㅎㅇ", "하이요", "hi", "hello", "반가워요", "저기요"]);
+  "상담접수", "상담신청", "접수", "접수하기", "견적문의", "견적요청", "사진상담", "ㅎㅇ", "하이요", "hi", "hello", "반가워요", "저기요",
+  // 오픈빌더 안내 블록(영업시간·전화번호 등)의 "상담 이어가기" 버튼 — 하던 단계 카드를 다시 띄움
+  "상담이어가기", "이어서상담", "계속상담"]);
 
 function applyPick(pick: string, c: Conversation): Reply | null {
   const [kind, value = ""] = pick.split(":");
@@ -475,7 +477,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     const asked = nextStep(c) === "confirm" || nextStep(c) === "phone";
     return say(asked ? "번호를 보내 주시면 담당자가 전화드릴게요." : "네, 담당자가 전화로 안내해 드릴게요. 번호는 마지막 단계에서 받아요.");
   }
-  if (/(?:^|[^a-z])a\/?s(?:$|[^a-z])|애프터|보증|무상수리|사후관리/.test(text)) return say("AS와 보증 내용은 담당자가 견적과 함께 안내해 드려요.");
+  // 보증 내용은 오픈빌더 '제품 보증기간' 블록에 사장님이 적어 둔 것과 같게
+  if (/(?:^|[^a-z])a\/?s(?:$|[^a-z])|애프터|보증|무상수리|사후관리/.test(text)) {
+    return say("상부장 처짐 수리는 3년, PET 문짝은 물에 불어 부푸는 문제를 3년 보증해요. 다른 작업은 담당자가 견적과 함께 안내해 드려요.");
+  }
   if (/주소|전화번호|연락처/.test(text)) {
     return say("상세 주소는 담당자가 방문 일정을 정할 때 여쭤봐요. 연락처는 마지막 단계에서 받아요.");
   }
