@@ -29,6 +29,7 @@ const SYSTEM_PROMPT = `너는 ${COUNSELOR_LABEL}다. 카카오톡에서 가구 �
 검토 전에는 수리 가능 여부, 원인, 색상 일치, 금액, 방문 일정을 확정하지 않는다. 모르는 작업이나 정책은 담당자가 확인한다고 짧게 말한다.
 예) 고객: 식탁 다리가 흔들리는데 고쳐주시나요? → 식탁 다리 흔들림도 상담해 드려요. 고칠 수 있는지는 사진을 보고 담당자가 알려드릴게요.
 사진을 직접 살펴봤다거나 접수·예약·연결을 마쳤다고 말하지 않는다. 상세 주소나 연락처를 묻지 않는다.
+전화 상담도 한다: 고객이 이 채팅에 번호를 남기면 담당자가 전화하고, 급하면 대표번호 1688-2957로 바로 걸 수 있다. "전화 상담은 어렵다"고 말하지 않는다.
 상부장이 떨어질 위험이 있으면 사용을 멈추고 장 아래를 피하도록 안내한다. 인사, 맺음말, 마크다운, 대괄호, 버튼 이름은 쓰지 않는다.`;
 
 type Output = Record<string, unknown>;
@@ -44,8 +45,8 @@ const STEP_NUDGE: Partial<Record<Step, { skip: RegExp; text: string }>> = {
   item: { skip: /가구|품목|골라/, text: "고칠 가구를 아래에서 골라 주세요 🙂" },
   photo: { skip: /사진|📷/, text: "사진을 보내 주시면 바로 이어서 볼게요 🙂" },
   area: { skip: /지역|동네|어디/, text: "지역만 알려 주시면 바로 이어서 안내할게요 🙂" },
-  confirm: { skip: /번호|사진/, text: "번호만 보내 주시면 바로 접수돼요 🙂" },
-  phone: { skip: /번호|사진/, text: "번호만 보내 주시면 바로 접수돼요 🙂" },
+  confirm: { skip: /번호|사진|📷/, text: "번호만 보내 주시면 바로 접수돼요 🙂" },
+  phone: { skip: /번호|사진|📷/, text: "번호만 보내 주시면 바로 접수돼요 🙂" },
 };
 
 function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: () => void) {
@@ -66,7 +67,7 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
   const step = nextStep(c);
   // 같은 단계에서 질문만 오갔다면 카드는 다시 띄우지 않음 — 바로 위에 같은 카드가 있음
   // (요약 카드는 사진·지역 등 내용이 바뀌었으면 새 요약으로, 품목 카드는 사진만 먼저 받았으면 질문을 다시 띄움)
-  const repeatStep = c.lastStep === step && Boolean(reply.lead) && !((step === "confirm" || step === "item") && reply.refresh);
+  const repeatStep = Boolean(reply.quiet) || (c.lastStep === step && Boolean(reply.lead) && !((step === "confirm" || step === "item") && reply.refresh));
   const greetOnCard = firstTurn && step === "item" && !reply.lead;
   const view = stepView(step, c, greetOnCard);
   c.lastStep = step;
@@ -80,8 +81,9 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
   });
 
   // 같은 단계에서 질문에 답만 했으면 지금 할 일을 한 줄로 다시 알려 줌 (긴 카드를 반복하지 않고, 답에 이미 그 말이 있으면 생략)
-  const nudge = repeatStep ? STEP_NUDGE[step] : undefined;
-  const reminder = nudge && !nudge.skip.test(reply.lead ?? "") ? nudge.text : undefined;
+  const nudge = repeatStep && !reply.quiet ? STEP_NUDGE[step] : undefined;
+  // 답에 이미 🙂가 있으면 안내 줄의 🙂는 뺌 (한 말풍선에 같은 이모지 두 번 없게)
+  const reminder = nudge && !nudge.skip.test(reply.lead ?? "") ? (reply.lead?.includes("🙂") ? nudge.text.replace(/ 🙂$/, "") : nudge.text) : undefined;
   const lead = firstTurn && !greetOnCard ? [`${COUNSELOR_GREETING} 🙂`, reply.lead].filter(Boolean).join("\n") : [reply.lead, reminder].filter(Boolean).join("\n") || undefined;
   if (lead) outputs.push({ simpleText: { text: lead } });
   // 같은 단계에서 질문만 오갔다면 카드는 다시 띄우지 않고 버튼만 남김 (같은 카드 반복 방지)
@@ -123,7 +125,7 @@ const lineWidth = (line: string) =>
 /** 이 낱말 뒤에서 줄을 바꾸면 얼마나 어색한지 (작을수록 자연스러움) */
 const breakCost = (word: string) =>
   /[,.]$/.test(word) ? 0
-  : /(?:고|면|서|며|게|는데|지만|니까|도록|려고|려면|거나|든지)$/.test(word) || /^(?:뒤|후|때|전)(?:에|는|엔)?$/.test(word) ? 1
+  : /(?:고|면|서|며|게|[는은인한할을]지|는데|지만|니까|도록|려고|려면|거나|든지)$/.test(word) || /^(?:뒤|후|때|전)(?:에|는|엔)?$/.test(word) ? 1
   : /(?:를|을|는|은|가|이|이나|에|에서|의|와|과|로|도|만|께|요)$/.test(word) ? 2
   : 10;
 
@@ -302,10 +304,10 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
     .filter(line => line && !(line.length <= 14 && !/[.!?요다]$/.test(line)))
     .join("\n");
   // 사진을 보기 전에 "수리 가능합니다"처럼 확답하면 정해진 답으로 바꿈
-  if (/(?:수리|교체|작업|보수|천갈이|리폼|시공|복원)(?:도|는|은)?\s?(?:가능합니다|가능해요|할 수 있습니다|할 수 있어요)/.test(text)) return fallback(c);
+  if (/(?:수리|교체|작업|보수|천갈이|리폼|시공|복원)(?:도|는|은)?\s?(?:가능합니다|가능해요|할 수 있습니다|할 수 있어요)/.test(text)) return fallback(c, utterance);
   const answer = politeAnswer(text, c);
   // Never cut off a sentence or its qualification to fit a Kakao bubble.
-  return response.status === "completed" && answer && answer.length <= 220 ? { lead: answer } : fallback(c);
+  return response.status === "completed" && answer && answer.length <= 220 ? { lead: answer } : fallback(c, utterance);
 }
 
 export async function POST(request: Request) {
@@ -350,7 +352,7 @@ export async function POST(request: Request) {
     }
     updateDraft();
     if (direct) return respond(direct, c, userId, firstTurn);
-    if (!apiKey) return respond(fallback(c), c, userId, firstTurn);
+    if (!apiKey) return respond(fallback(c, utterance), c, userId, firstTurn);
 
     const signal = AbortSignal.timeout(AI_RESPONSE_TIMEOUT_MS);
     const deadline = new Promise<never>((_, reject) => {
