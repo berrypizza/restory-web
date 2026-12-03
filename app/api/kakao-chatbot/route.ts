@@ -16,9 +16,11 @@ const INTAKE_FAILED_TEXT = "접수 중 문제가 생겼어요. 카톡으로 바�
 
 // 카카오는 5초 안에 답이 없으면 실패로 봄 — AI 답변은 3초까지만 기다리고 정해진 답으로 넘어감
 const AI_RESPONSE_TIMEOUT_MS = 3000;
+// 인사 카드 사진은 2:1 배너 — 1:1 사진이면 카카오가 버튼을 가로 2개(각 8자)로 줄여 "📷 사진부터…"처럼 잘림
 const COUNSELOR_PHOTO = {
-  imageUrl: new URL("/images/ritori-counselor.png", SITE_URL).href,
+  imageUrl: new URL("/images/ritori-counselor-wide.jpg", SITE_URL).href,
   altText: COUNSELOR_LABEL,
+  fixedRatio: false,
 };
 const SYSTEM_PROMPT = `너는 ${COUNSELOR_LABEL}다. 카카오톡에서 가구 수리·리폼 상담을 맡는다.
 고객이 물어본 것에만 쉬운 한국어 해요체로 답한다. 모든 문장은 '요'로 끝내고 '-습니다/-ㅂ니다'는 쓰지 않는다. 한두 문장, 120자 이내로 쓴다.
@@ -81,7 +83,7 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
     ].filter(Boolean).slice(0, 3);
     const card = { title: view.title, description: view.text, buttons };
     outputs.push(greetOnCard && view.text.length <= 230
-      ? { basicCard: { ...card, thumbnail: { ...COUNSELOR_PHOTO, fixedRatio: true } } }
+      ? { basicCard: { ...card, thumbnail: COUNSELOR_PHOTO } }
       : { textCard: card });
   }
 
