@@ -61,7 +61,7 @@ export default async function EventDetailPage({ params }: Props) {
         <Image src={item.detailImg} alt={item.title + " 행사 안내"} width={item.detailWidth} height={item.detailHeight} sizes="(max-width: 760px) 92vw, 720px" className={ui.eventPoster} />
         <div className={ui.actions} data-service-section="contact">
           {isEnded ? <Link href="/events?status=진행중" className={ui.mainButton}>진행 중인 이벤트 보기</Link>
-            : <><Link href="/request" className={ui.mainButton}>혜택 적용 문의하기</Link><a href={buildTrackedContactPath("kakao", "event_detail")} className={ui.lightButton}>카카오톡 상담</a><a href={buildTrackedContactPath("phone", "event_detail")} className={ui.lightButton}>전화 문의</a></>}
+            : <><a href={buildTrackedContactPath("kakao", "event_detail")} className={ui.mainButton}>카톡으로 혜택 적용 문의</a><a href={buildTrackedContactPath("phone", "event_detail")} className={ui.lightButton}>전화 문의</a></>}
           {item.blogUrl && <a href={item.blogUrl} className={ui.textLink}>행사 원문 보기</a>}
           <Link href="/events" className={ui.textLink}>이벤트 목록</Link>
         </div>

@@ -14,7 +14,7 @@ import { BrowseLink, CaseNavigation, CaseResults, CaseSearch } from "./CaseNavig
 import s from "./cases.module.css";
 
 const site = "https://www.restorystudio.co.kr";
-const REQUEST_URL = "/request";
+const REQUEST_URL = buildTrackedContactPath("kakao", "cases_list");
 const PHONE = buildTrackedContactPath("phone", "cases_list");
 export const metadata: Metadata = {
   title: "수리·리폼 작업 사례",
@@ -133,7 +133,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
               <Pagination page={page} total={totalPages} filters={filters} />
               {/* 캐릭터 #2 — 사진 상담 CTA */}
               <PhotoCtaCard title="비슷한 현장이 있나요?" sub="사진 2장이면 우리 집 수리 방법을 먼저 안내해 드려요."
-                href={REQUEST_URL} label="사진으로 상담 접수" cta="cases_request_mid" />
+                href={REQUEST_URL} label="카톡으로 사진 상담" cta="cases_request_mid" />
             </div>
           </CaseResults>
         </Scrub>

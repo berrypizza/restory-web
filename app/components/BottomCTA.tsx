@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { buildTrackedContactPath } from "@/lib/attribution";
 import { Arrow, CameraIcon, Star, RunCrew } from "@/app/components/landing/premium/Blocks";
 import { RollText, Scrub } from "@/app/components/landing/premium/Motion";
@@ -13,9 +12,9 @@ export default function BottomCTA() {
         <Star className={p.contactStar} />
         <RunCrew />
         <div className={p.wrap} style={{ position: "relative" }}>
-          <Link href="/request" className={p.contactBig} aria-label="상담 접수하기" data-cta="bottom_request_title">
+          <a href={buildTrackedContactPath("kakao", "bottom_cta")} className={p.contactBig} aria-label="카톡으로 사진 상담" data-cta="bottom_request_title">
             <RollText text="CONTACT" />
-          </Link>
+          </a>
           <div className={p.split}>
             <p className={p.labelSmall} style={{ color: "rgba(255,255,255,0.7)" }}>
               사진으로 먼저 확인하세요
@@ -23,15 +22,12 @@ export default function BottomCTA() {
             <div>
               <h2 className={p.contactTitle}>내 가구도 수리할 수 있을까요?</h2>
               <p className={p.contactSub} data-service-anchor>
-                상담할 품목과 사진을 남겨 주세요. 담당자가 확인하고 연락드려요.
+                카톡으로 사진을 보내 주세요. 담당자가 확인하고 답해 드려요.
               </p>
               <div className={p.btnRow}>
-                <Link href="/request" className={p.btnOnBlue} data-cta="bottom_request">
+                <a href={buildTrackedContactPath("kakao", "bottom_cta")} className={p.btnOnBlue} data-cta="bottom_kakao">
                   <CameraIcon />
-                  상담 접수하기
-                </Link>
-                <a href={buildTrackedContactPath("kakao", "bottom_cta")} data-cta="bottom_kakao" className={p.btnGhost}>
-                  <RollText text="카카오톡" />
+                  카톡으로 사진 상담
                 </a>
                 <a href={buildTrackedContactPath("phone", "bottom_cta")} data-cta="bottom_phone" className={p.btnGhost}>
                   <RollText text="전화 문의" />

@@ -25,7 +25,8 @@ import s from "./premium/premium.module.css";
 ───────────────────────────────────────── */
 const PHONE = buildTrackedContactPath("phone", "sofa_cushion");
 // 사진 상담은 자체 접수 양식으로 (소파 항목이 미리 선택된 상태로 열림)
-const REQUEST_URL = "/request?service=sofa";
+// 사진 상담은 카카오톡 채널 채팅으로 (챗봇 리사가 품목·사진·지역을 받아 접수함에 올림)
+const REQUEST_URL = buildTrackedContactPath("kakao", "sofa_landing");
 
 const FAQ_ITEMS = [
   {
@@ -297,10 +298,10 @@ export default function SofaCushionLanding({ keyword }: Props) {
           <div className={`${s.heroGlass} ${s.heroFade}`} style={{ animationDelay: "0.35s" }}>
             <p className={s.heroSub}>{heroSub}</p>
             <div className={s.btnRow}>
-              <Link href={REQUEST_URL} className={s.btnPrimary} data-cta="sofa_request_hero">
+              <a href={REQUEST_URL} className={s.btnPrimary} data-cta="sofa_request_hero">
                 <CameraIcon />
                 사진 올리고 상담 받기
-              </Link>
+              </a>
               <a href={PHONE} className={s.btnDark}>
                 <RollText text="전화 문의" />
                 <Arrow />
@@ -578,10 +579,10 @@ export default function SofaCushionLanding({ keyword }: Props) {
                 <p className={s.ctaTitle}>사진 한 장이면 시작돼요</p>
                 <p className={s.ctaSub}>전체 모습과 꺼진 부분 사진, 지역만 보내주세요.</p>
               </div>
-              <Link href={REQUEST_URL} className={`${s.btnPrimary} ${s.ctaBtn}`} data-cta="sofa_request_mid">
+              <a href={REQUEST_URL} className={`${s.btnPrimary} ${s.ctaBtn}`} data-cta="sofa_request_mid">
                 <CameraIcon />
                 사진 올리고 견적 받기
-              </Link>
+              </a>
             </InView>
           </div>
         </section>
@@ -681,9 +682,9 @@ export default function SofaCushionLanding({ keyword }: Props) {
         <Star className={s.contactStar} />
         <RunCrew />
         <div className={s.wrap} style={{ position: "relative" }}>
-          <Link href={REQUEST_URL} className={s.contactBig} aria-label="사진 올리고 상담 받기" data-cta="sofa_request_contact_title">
+          <a href={REQUEST_URL} className={s.contactBig} aria-label="사진 올리고 상담 받기" data-cta="sofa_request_contact_title">
             <RollText text="CONTACT" />
-          </Link>
+          </a>
           <div className={s.split}>
             <p className={s.labelSmall} style={{ color: "rgba(255,255,255,0.7)" }}>교체를 결정하기 전에</p>
             <div>
@@ -705,10 +706,10 @@ export default function SofaCushionLanding({ keyword }: Props) {
                 사진으로 가능한 작업과 예상 비용 범위, 방문 일정을 상담하세요.
               </p>
               <div className={s.btnRow}>
-                <Link href={REQUEST_URL} className={s.btnOnBlue} data-cta="sofa_request_contact">
+                <a href={REQUEST_URL} className={s.btnOnBlue} data-cta="sofa_request_contact">
                   <CameraIcon />
                   사진 올리고 상담 받기
-                </Link>
+                </a>
                 <a href={PHONE} className={s.btnGhost}>
                   <RollText text="1688-2957" />
                 </a>

@@ -30,7 +30,8 @@ import s from "./premium/premium.module.css";
 ───────────────────────────────────────── */
 const PHONE = buildTrackedContactPath("phone", "habujang");
 // 사진 상담은 자체 접수 양식으로 (하부장 밑판 교체 항목이 미리 선택된 상태로 열림)
-const REQUEST_URL = "/request?service=lower";
+// 사진 상담은 카카오톡 채널 채팅으로 (챗봇 리사가 품목·사진·지역을 받아 접수함에 올림)
+const REQUEST_URL = buildTrackedContactPath("kakao", "lower_landing");
 const PHOTO_CTA = "사진으로 교체 범위·견적 확인";
 const SITE_URL = "https://www.restorystudio.co.kr";
 type HabujangCase = (typeof cases)[number];
@@ -119,10 +120,10 @@ function RegionalCaseItemListJsonLd({ name, items }: { name: string; items: Habu
 function ContactButtons({ onBlue = false, cta }: { onBlue?: boolean; cta: string }) {
   return (
     <div data-lower-contact className={s.btnRow}>
-      <Link href={REQUEST_URL} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
+      <a href={REQUEST_URL} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
         <CameraIcon />
         {PHOTO_CTA}
-      </Link>
+      </a>
       <a href={PHONE} className={onBlue ? s.btnGhost : s.btnDark}>
         <RollText text="전화 문의" />
         <Arrow />
@@ -386,10 +387,10 @@ export default function HabujangLanding({ keyword }: { keyword?: string }) {
                   교체한 밑판의 재파손·들뜸 등 문제가 생기면 사진과 증상을 보내주세요. 적용 부위와 누수로 다시 손상된 경우 등 세부 조건은 상담 시 확인합니다.
                 </p>
                 <div data-lower-contact>
-                  <Link href={REQUEST_URL} className={s.arrowLink} data-cta="lower_request_as">
+                  <a href={REQUEST_URL} className={s.arrowLink} data-cta="lower_request_as">
                     밑판 사진으로 견적·A/S 조건 확인
                     <Arrow />
-                  </Link>
+                  </a>
                 </div>
               </div>
             </div>
@@ -462,9 +463,9 @@ export default function HabujangLanding({ keyword }: { keyword?: string }) {
         <Star className={s.contactStar} />
         <RunCrew />
         <div className={s.wrap} style={{ position: "relative" }}>
-          <Link href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="lower_request_contact_title">
+          <a href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="lower_request_contact_title">
             <RollText text="CONTACT" />
-          </Link>
+          </a>
           <div className={s.split}>
             <p className={s.labelSmall} style={{ color: "rgba(255,255,255,0.7)" }}>
               하부장 밑판 교체 상담

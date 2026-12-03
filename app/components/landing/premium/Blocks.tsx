@@ -6,7 +6,6 @@
 ───────────────────────────────────────── */
 import React, { useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { InView } from "./Motion";
 import s from "./premium.module.css";
 
@@ -183,7 +182,7 @@ export function TitleCard({
   );
 }
 
-/* 사진 상담 CTA 카드: 폰 든 캐릭터 + 한 줄 + 접수 버튼 */
+/* 사진 상담 CTA 카드: 폰 든 캐릭터 + 한 줄 + 카톡 상담 버튼 */
 export function PhotoCtaCard({
   title,
   sub,
@@ -212,10 +211,10 @@ export function PhotoCtaCard({
         <p className={s.ctaTitle}>{title}</p>
         <p className={s.ctaSub}>{sub}</p>
       </div>
-      <Link href={href} className={`${s.btnPrimary} ${s.ctaBtn}`} data-cta={cta}>
+      <a href={href} className={`${s.btnPrimary} ${s.ctaBtn}`} data-cta={cta}>
         <CameraIcon />
         {label}
-      </Link>
+      </a>
     </InView>
   );
 }

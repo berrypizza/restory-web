@@ -29,7 +29,8 @@ import s from "./premium/premium.module.css";
 
 const PHONE = buildTrackedContactPath("phone", "sink_door");
 // 사진 상담은 자체 접수 양식으로 (싱크대 문짝 교체 항목이 미리 선택된 상태로 열림)
-const REQUEST_URL = "/request?service=doors";
+// 사진 상담은 카카오톡 채널 채팅으로 (챗봇 리사가 품목·사진·지역을 받아 접수함에 올림)
+const REQUEST_URL = buildTrackedContactPath("kakao", "sink_door_landing");
 const SINK_DOOR_VIDEO_ID = "tC4VLNFgvCE";
 const REAL_VIDEO_ID = "sydwgU5o4DY";
 const REVIEW_BADGE_IMAGE = "/images/door/before-after-review-badge.png";
@@ -304,10 +305,10 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
 
           <div className={`${s.heroGlass} ${s.heroFade}`} style={{ animationDelay: "0.35s" }} data-sink-door-contact>
             <div className={s.btnRow}>
-              <Link href={REQUEST_URL} className={s.btnPrimary} data-cta="sink_door_request_hero">
+              <a href={REQUEST_URL} className={s.btnPrimary} data-cta="sink_door_request_hero">
                 <CameraIcon />
                 {PHOTO_CTA}
-              </Link>
+              </a>
               <a href={PHONE} className={s.btnDark} data-cta="sink_door_video_phone">
                 <RollText text="1688-2957 전화 문의" />
                 <Arrow />
@@ -780,9 +781,9 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
           <Star className={s.contactStar} />
           <RunCrew />
           <div className={s.wrap} style={{ position: "relative" }}>
-            <Link href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="sink_door_request_contact_title">
+            <a href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="sink_door_request_contact_title">
               <RollText text="CONTACT" />
-            </Link>
+            </a>
             <div className={s.split}>
               <p className={s.labelSmall} style={{ color: "rgba(255,255,255,0.7)" }}>지금 바로 시작하세요</p>
               <div>
@@ -793,10 +794,10 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
                   문짝 가까이 1장 + 주방 전체 1장, 지역·교체 범위를 보내주세요. 예상 견적을 먼저 안내하고 최종 금액은 방문 실측 후 확정합니다.
                 </p>
                 <div className={s.btnRow} data-sink-door-contact>
-                  <Link href={REQUEST_URL} className={s.btnOnBlue} data-cta="sink_door_request_contact">
+                  <a href={REQUEST_URL} className={s.btnOnBlue} data-cta="sink_door_request_contact">
                     <CameraIcon />
                     {PHOTO_CTA}
-                  </Link>
+                  </a>
                   <a href={PHONE} className={s.btnGhost}>
                     <RollText text="1688-2957" />
                   </a>

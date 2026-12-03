@@ -3,6 +3,7 @@ import Link from "next/link";
 import { events, EVENT_FILTERS, type EventStatus } from "@/lib/event-data";
 import PublicIntro from "../components/PublicIntro";
 import s from "../components/customer.module.css";
+import { buildTrackedContactPath } from "@/lib/attribution";
 
 export default function EventsPageContent({ status }: { status: "전체" | EventStatus }) {
   const selected = status === "전체" ? events : events.filter(item => item.status === status);
@@ -21,6 +22,6 @@ export default function EventsPageContent({ status }: { status: "전체" | Event
       </Link>)}</div>
       {!selected.length && <p className={s.empty}>해당하는 이벤트가 아직 없어요. <Link href="/events">전체 이벤트 보기</Link></p>}
     </div></section>
-    <div data-service-section="contact" className={s.wrap}><Link data-service-anchor className={s.textLink} href="/request">이벤트 적용 문의하기</Link></div>
+    <div data-service-section="contact" className={s.wrap}><a data-service-anchor className={s.textLink} href={buildTrackedContactPath("kakao", "events")}>카톡으로 이벤트 적용 문의</a></div>
   </main>;
 }

@@ -67,13 +67,9 @@ export default function MainPage() {
           <div className={`${p.heroGlass} ${p.heroFade}`} style={{ animationDelay: "0.35s" }}>
             <p className={p.heroSub}>싱크대부터 오래 앉은 소파까지. 가구 사진을 보내주시면 수리 방법과 예상 비용을 안내해요.</p>
             <div className={p.btnRow}>
-              <Link href="/request" className={p.btnPrimary} data-cta="home_request_hero">
+              <a href={buildTrackedContactPath("kakao", "hero")} className={p.btnPrimary} data-cta="hero_kakao">
                 <CameraIcon />
-                사진으로 상담 접수
-              </Link>
-              <a href={buildTrackedContactPath("kakao", "hero")} className={p.btnDark} data-cta="hero_kakao">
-                <RollText text="카카오톡 상담" />
-                <Arrow />
+                카톡으로 사진 상담
               </a>
             </div>
             <p className={p.heroHint}>
@@ -205,8 +201,8 @@ export default function MainPage() {
             <PhotoCtaCard
               title="사진 한 장이면 시작돼요"
               sub="가구 전체 1장 + 불편한 부분 가까이 1장, 지역만 보내주세요."
-              href="/request"
-              label="사진으로 상담 접수"
+              href={buildTrackedContactPath("kakao", "home_photo_guide")}
+              label="카톡으로 사진 보내기"
               cta="home_request_mid"
             />
           </div>

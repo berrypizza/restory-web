@@ -294,7 +294,7 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
 
       <aside className={ui.intakeRow}><div className={ui.wrap}>
         <div><strong>{banner.text}</strong><p>{banner.sub}</p></div>
-        <div className={ui.actions}><Link className={ui.lightButton} href={banner.href}>서비스 자세히 보기</Link><Link className={ui.mainButton} href="/request">사진으로 상담 접수</Link></div>
+        <div className={ui.actions}><Link className={ui.lightButton} href={banner.href}>서비스 자세히 보기</Link><a className={ui.mainButton} href={buildTrackedContactPath("kakao", "tip_banner")}>카톡으로 사진 상담</a></div>
       </div></aside>
 
       {/* 마크다운 콘텐츠 스타일 */}

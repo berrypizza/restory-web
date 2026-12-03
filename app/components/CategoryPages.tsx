@@ -35,8 +35,7 @@ export function ServiceLandingPage({ service }: { service: ServicePageConfig }) 
   return <main data-service-id={serviceForSlug(service.slug)} className={s.publicPage}>
     <PublicIntro title={service.title} description={service.description}
       parents={line && field ? [{ href: line.href, label: field.label }] : undefined}>
-      <Link href="/request" className={s.mainButton}>사진으로 상담 접수</Link>
-      <a className={s.lightButton} href={buildTrackedContactPath("kakao",service.slug)}>카카오톡 상담</a>
+      <a className={s.mainButton} href={buildTrackedContactPath("kakao",service.slug)}>카톡으로 사진 상담</a>
       <a className={s.textLink} href={buildTrackedContactPath("phone",service.slug)}>전화 문의</a>
     </PublicIntro>
     <div className={s.section}><div className={s.wrap}><div className={s.columns}>

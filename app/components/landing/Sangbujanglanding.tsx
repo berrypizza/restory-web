@@ -32,7 +32,8 @@ import s from "./premium/premium.module.css";
 ───────────────────────────────────────── */
 const PHONE = buildTrackedContactPath("phone", "sangbujang");
 // 사진 상담은 자체 접수 양식으로 (상부장 처짐 수리 항목이 미리 선택된 상태로 열림)
-const REQUEST_URL = "/request?service=upper";
+// 사진 상담은 카카오톡 채널 채팅으로 (챗봇 리사가 품목·사진·지역을 받아 접수함에 올림)
+const REQUEST_URL = buildTrackedContactPath("kakao", "upper_landing");
 const PHOTO_CTA = "사진으로 수리 범위·비용 확인";
 const SITE_URL = "https://www.restorystudio.co.kr";
 type SangbujangCase = (typeof cases)[number];
@@ -158,10 +159,10 @@ function RegionalCaseItemListJsonLd({ name, items }: { name: string; items: Sang
 function ContactButtons({ label = PHOTO_CTA, onBlue = false, cta }: { label?: string; onBlue?: boolean; cta: string }) {
   return (
     <div data-upper-contact className={s.btnRow}>
-      <Link href={REQUEST_URL} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
+      <a href={REQUEST_URL} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
         <CameraIcon />
         {label}
-      </Link>
+      </a>
       <a href={PHONE} className={onBlue ? s.btnGhost : s.btnDark}>
         <RollText text="전화 문의" />
         <Arrow />
@@ -470,10 +471,10 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
                   외부 충격·누수·물먹음·기존 판재의 추가 노후화·임의 분해나 변경처럼 시공과 직접 관련 없는 문제는 제외될 수 있습니다.
                 </p>
                 <div data-upper-contact>
-                  <Link href={REQUEST_URL} className={s.arrowLink} data-cta="upper_request_as">
+                  <a href={REQUEST_URL} className={s.arrowLink} data-cta="upper_request_as">
                     수리한 부위 사진으로 A/S 문의
                     <Arrow />
-                  </Link>
+                  </a>
                 </div>
               </div>
             </div>
@@ -559,9 +560,9 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
         <Star className={s.contactStar} />
         <RunCrew />
         <div className={s.wrap} style={{ position: "relative" }}>
-          <Link href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="upper_request_contact_title">
+          <a href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="upper_request_contact_title">
             <RollText text="CONTACT" />
-          </Link>
+          </a>
           <div className={s.split}>
             <p className={s.labelSmall} style={{ color: "rgba(255,255,255,0.7)" }}>
               {region ? `${region} 상부장 수리 상담` : "상부장 수리 상담"}

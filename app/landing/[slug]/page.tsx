@@ -7,6 +7,7 @@ import { services, type Service } from "@/lib/consultation-services";
 import { withLandingSeo } from "@/lib/landing-seo";
 import PublicIntro from "@/app/components/PublicIntro";
 import s from "@/app/components/customer.module.css";
+import { buildTrackedContactPath } from "@/lib/attribution";
 
 const destinations: Record<string, { service: Service; caseId: string; href: string }> = {
   cheongali: { service: "chairs", caseId: "case-086", href: "/leather/restaurant-chair" },
@@ -39,7 +40,7 @@ export default async function LandingPage({ params }: { params: Promise<{ slug: 
   const item = cases.find(entry => entry.id === target.caseId)!;
   return <main data-service-id="campaign" data-service-keyword={slug} className={s.publicPage}>
     <PublicIntro title={config.heroTitle} description={config.description} photo={{ src: item.afterImg, alt: item.title }}>
-      <Link className={s.mainButton} href={`/request?service=${target.service}`}>사진으로 상담 접수</Link>
+      <a className={s.mainButton} href={buildTrackedContactPath("kakao", `campaign_${target.service}`)}>카톡으로 사진 상담</a>
       <Link className={s.lightButton} href={target.href}>수리 방법 자세히 보기</Link>
     </PublicIntro>
     <div className={s.section}><div className={s.wrap}><div className={s.columns}>

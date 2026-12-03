@@ -65,7 +65,7 @@ export default async function CaseDetailPage({ params }: Props) {
     mainEntityOfPage: { "@type": "WebPage", "@id": `${site}/cases/${item.id}` },
   };
   const intakeService = findService(item.category) ?? findService(item.title);
-  const requestHref = intakeService ? "/request?service=" + intakeService : "/request";
+  const requestHref = buildTrackedContactPath("kakao", intakeService ? "case_" + intakeService : "case_detail");
   return (
     <main className={`${p.page} ${s.page} ${display.variable}`} data-service-id="cases" data-service-keyword={item.id}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
@@ -92,7 +92,7 @@ export default async function CaseDetailPage({ params }: Props) {
           <div className={`${p.heroGlass} ${p.heroFade}`} style={{ animationDelay: "0.3s" }}>
             <p className={p.heroSub}>비슷한 상태라면 사진 2장으로 수리 방법을 먼저 안내해 드려요.</p>
             <div className={p.btnRow}>
-              <Link href={requestHref} className={p.btnPrimary} data-cta="case_detail_request_hero"><CameraIcon />사진으로 상담 접수</Link>
+              <a href={requestHref} className={p.btnPrimary} data-cta="case_detail_request_hero"><CameraIcon />카톡으로 사진 상담</a>
               <a href={phone} className={p.btnDark}><RollText text="1688-2957 전화 문의" /><Arrow /></a>
             </div>
           </div>
@@ -139,7 +139,7 @@ export default async function CaseDetailPage({ params }: Props) {
               <h2 id="consult-title">우리 집도 수리할 수 있을까요?</h2>
               <p>가구 전체와 손상 부위 사진을 보내주시면 수리 방법을 안내해 드려요.</p>
               <div className={s.contactLinks} data-service-section="inline_contact">
-                <Link href={requestHref} data-cta="case_detail_request_aside">사진으로 상담 접수</Link>
+                <a href={requestHref} data-cta="case_detail_request_aside">카톡으로 사진 상담</a>
                 <a href={kakao} target="_blank" rel="noopener noreferrer">카카오톡으로 사진 상담</a>
                 <a href={phone}>전화 상담 <span>1688-2957</span></a>
               </div>
@@ -150,7 +150,7 @@ export default async function CaseDetailPage({ params }: Props) {
         </div>
       </Scrub>
       <CasesContact requestHref={requestHref} phoneHref={phone} cta="case_detail" />
-      <div className={s.mobileContact}><FloatingCTA compactMobile avoidOverlapSelector="[data-case-consult]" label="사진으로 상담 접수" kakaoUrl={requestHref} newTab={false} /></div>
+      <div className={s.mobileContact}><FloatingCTA compactMobile avoidOverlapSelector="[data-case-consult]" label="카톡으로 사진 상담" kakaoUrl={requestHref} newTab={false} /></div>
     </main>
   );
 }

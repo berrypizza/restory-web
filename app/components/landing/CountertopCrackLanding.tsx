@@ -27,7 +27,8 @@ import s from "./premium/premium.module.css";
 
 const PHONE = buildTrackedContactPath("phone", "countertop_crack");
 // 사진 상담은 자체 접수 양식으로 (상판 크랙 수리 항목이 미리 선택된 상태로 열림)
-const REQUEST_URL = "/request?service=counter";
+// 사진 상담은 카카오톡 채널 채팅으로 (챗봇 리사가 품목·사진·지역을 받아 접수함에 올림)
+const REQUEST_URL = buildTrackedContactPath("kakao", "counter_landing");
 const PHOTO_CTA = "사진으로 수리 범위·견적 확인";
 const SITE_URL = "https://www.restorystudio.co.kr";
 type CrackCase = (typeof cases)[number];
@@ -116,10 +117,10 @@ function RegionalCaseItemListJsonLd({ name, items }: { name: string; items: Crac
 function ContactButtons({ onBlue = false, cta }: { onBlue?: boolean; cta: string }) {
   return (
     <div data-crack-contact className={s.btnRow}>
-      <Link href={REQUEST_URL} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
+      <a href={REQUEST_URL} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
         <CameraIcon />
         {PHOTO_CTA}
-      </Link>
+      </a>
       <a href={PHONE} className={onBlue ? s.btnGhost : s.btnDark}>
         <RollText text="전화 문의" />
         <Arrow />
@@ -423,10 +424,10 @@ export default function CountertopCrackLanding({ keyword }: { keyword?: string }
                   작업일 기준으로 안내합니다. 수리한 부위 사진과 증상을 보내주세요. 정확한 적용 범위와 재손상 원인에 따른 처리 조건은 상담 시 확인합니다.
                 </p>
                 <div data-crack-contact>
-                  <Link href={REQUEST_URL} className={s.arrowLink} data-cta="crack_request_as">
+                  <a href={REQUEST_URL} className={s.arrowLink} data-cta="crack_request_as">
                     상판 사진으로 견적·A/S 조건 확인
                     <Arrow />
-                  </Link>
+                  </a>
                 </div>
               </div>
             </div>
@@ -498,9 +499,9 @@ export default function CountertopCrackLanding({ keyword }: { keyword?: string }
         <Star className={s.contactStar} />
         <RunCrew />
         <div className={s.wrap} style={{ position: "relative" }}>
-          <Link href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="crack_request_contact_title">
+          <a href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="crack_request_contact_title">
             <RollText text="CONTACT" />
-          </Link>
+          </a>
           <div className={s.split}>
             <p className={s.labelSmall} style={{ color: "rgba(255,255,255,0.7)" }}>
               싱크대 상판 크랙 수리 상담

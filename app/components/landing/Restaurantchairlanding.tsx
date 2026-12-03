@@ -156,10 +156,10 @@ function CaseStrip({ region }: { region?: string }) {
 function ContactButtons({ href, onBlue = false, cta }: { href: string; onBlue?: boolean; cta: string }) {
   return (
     <div data-chair-contact className={s.btnRow}>
-      <Link href={href} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
+      <a href={href} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
         <CameraIcon />
         {PHOTO_CTA}
-      </Link>
+      </a>
       <a href={PHONE} className={onBlue ? s.btnGhost : s.btnDark}>
         <RollText text={onBlue ? "1688-2957" : "전화 문의"} />
         <Arrow />
@@ -177,8 +177,8 @@ export default function RestaurantChairLanding({ keyword }: Props) {
     ? parseKeyword(keyword)
     : { region: "", bizType: "", isSofa: false, sofaWord: "소파" };
 
-  // 사진 상담은 자체 접수 양식으로 (의자 천갈이 / 붙박이 소파는 가죽 상담 항목)
-  const REQUEST_URL = `/request?service=${isSofa ? "leather" : "chairs"}`;
+  // 사진 상담은 카카오톡 채널 채팅으로 (챗봇 리사가 품목·사진·지역을 받아 접수함에 올림)
+  const REQUEST_URL = buildTrackedContactPath("kakao", isSofa ? "booth_sofa_landing" : "chair_landing");
   const item = isSofa ? sofaWord : "의자";
 
   // 기존 h1 문구를 줄 단위로 (줄마다 다른 텍스처가 채워짐)
@@ -582,9 +582,9 @@ export default function RestaurantChairLanding({ keyword }: Props) {
         <Star className={s.contactStar} />
         <RunCrew />
         <div className={s.wrap} style={{ position: "relative" }}>
-          <Link href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="chair_request_contact_title">
+          <a href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="chair_request_contact_title">
             <RollText text="CONTACT" />
-          </Link>
+          </a>
           <div className={s.split}>
             <p className={s.labelSmall} style={{ color: "rgba(255,255,255,0.7)" }}>
               지금 바로 시작하세요

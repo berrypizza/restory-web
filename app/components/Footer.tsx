@@ -18,8 +18,7 @@ export default function Footer() {
         <nav aria-label="서비스와 콘텐츠"><h2>둘러보기</h2>
           {[...primaryPages, ...studioPages].map(item => <Link key={item.href} href={item.href}>{item.label}</Link>)}</nav>
         <nav aria-label="고객 문의와 채널"><h2>고객 문의</h2>
-          <Link href="/request">사진으로 상담 접수</Link>
-          <a href={buildTrackedContactPath("kakao","footer")}>카카오톡 상담</a>
+          <a href={buildTrackedContactPath("kakao","footer")}>카카오톡 사진 상담</a>
           <a href="https://cafe.naver.com/f-e/cafes/22748193/menus/85?viewType=L">네이버 고객 문의함</a>
           <a href="https://blog.naver.com/sofaresq">시공 블로그</a>
           <a href="https://www.youtube.com/@리스토리스튜디오">현장 영상</a>

@@ -29,7 +29,8 @@ import s from "./premium/premium.module.css";
 
 const PHONE = buildTrackedContactPath("phone", "meeting_table_leather");
 // 사진 상담은 자체 접수 양식으로 (회의 테이블 천갈이 항목이 미리 선택된 상태로 열림)
-const REQUEST_URL = `/request?item=${encodeURIComponent("회의 테이블 천갈이")}`;
+// 사진 상담은 카카오톡 채널 채팅으로 (챗봇 리사가 품목·사진·지역을 받아 접수함에 올림)
+const REQUEST_URL = buildTrackedContactPath("kakao", "meeting_table_landing");
 const PHOTO_CTA = "사진 올리고 견적 받기";
 
 const REVIEWS = [
@@ -177,10 +178,10 @@ function TableCaseStrip({ region }: { region?: string }) {
 function ContactButtons({ onBlue = false, cta }: { onBlue?: boolean; cta: string }) {
   return (
     <div data-table-contact className={s.btnRow}>
-      <Link href={REQUEST_URL} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
+      <a href={REQUEST_URL} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
         <CameraIcon />
         {PHOTO_CTA}
-      </Link>
+      </a>
       <a href={PHONE} className={onBlue ? s.btnGhost : s.btnDark}>
         <RollText text={onBlue ? "1688-2957" : "전화 문의"} />
         <Arrow />
@@ -571,9 +572,9 @@ export default function MeetingTableLeatherLanding({ keyword }: Props) {
         <Star className={s.contactStar} />
         <RunCrew />
         <div className={s.wrap} style={{ position: "relative" }}>
-          <Link href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="meeting_table_request_contact_title">
+          <a href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="meeting_table_request_contact_title">
             <RollText text="CONTACT" />
-          </Link>
+          </a>
           <div className={s.split}>
             <p className={s.labelSmall} style={{ color: "rgba(255,255,255,0.7)" }}>
               사진으로 먼저 확인하세요

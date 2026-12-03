@@ -28,7 +28,7 @@ export default function Navbar() {
         </nav>
         <div className={s.actions}>
           {sinkDoor ? <a className={s.contact} data-cta="sink_door_nav_kakao" href={buildTrackedContactPath("kakao", "sink_door")}>문짝 사진 상담</a>
-            : <Link className={s.contact} href="/request">상담 접수</Link>}
+            : <a className={s.contact} data-cta="nav_kakao" href={buildTrackedContactPath("kakao", "nav")}>카톡 상담</a>}
           <DrawerMenu key={pathname} pathname={pathname} sinkDoor={sinkDoor} />
         </div>
       </div>

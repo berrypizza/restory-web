@@ -2,7 +2,6 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import FadeIn from "@/app/components/FadeIn";
 import { buildTrackedContactPath } from "@/lib/attribution";
 
@@ -87,17 +86,13 @@ const CATALOGS = [
   },
 ];
 
-/* requestHref: 사진 상담 접수 양식 주소 (페이지별 품목이 미리 선택됨). 고른 샘플은 상담 내용 칸에 채워짐 */
-export default function LeatherSampleSection({ requestHref = "/request?service=leather" }: { requestHref?: string }) {
+/* requestHref: 사진 상담 주소 (카카오톡 채널 채팅) */
+export default function LeatherSampleSection({ requestHref = buildTrackedContactPath("kakao", "leather_sample") }: { requestHref?: string }) {
   const [modalIdx, setModalIdx] = useState<number | null>(null);
   const [fading, setFading] = useState(false);
   const touchStartX = useRef(0);
   const touchStartY = useRef(0);
 
-  const sampleRequestHref = (cat: (typeof CATALOGS)[number]) => {
-    const note = `가죽 샘플 문의 — 관심 샘플: ${cat.label} (${cat.brands}). 방문 견적 원합니다.`;
-    return `${requestHref}${requestHref.includes("?") ? "&" : "?"}note=${encodeURIComponent(note)}`;
-  };
 
   // 모달 열리면 body 스크롤 잠금
   useEffect(() => {
@@ -382,13 +377,13 @@ export default function LeatherSampleSection({ requestHref = "/request?service=l
             <div
               className="flex-shrink-0 px-4 py-4 flex flex-col gap-2"
               style={{ background: "#111", borderTop: "1px solid #1e1e1e" }}>
-              <Link
-                href={sampleRequestHref(current)}
+              <a
+                href={requestHref}
                 data-cta="leather_sample_request"
                 className="flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-[15px] font-black"
                 style={{ background: "#2a66f0", color: "#fff", textDecoration: "none" }}>
-                📸 이 샘플로 사진 상담 접수
-              </Link>
+                💬 이 샘플로 카톡 상담
+              </a>
               <a
                 href={PHONE}
                 className="flex items-center justify-center gap-2 rounded-2xl py-3.5 text-[14px] font-bold text-white"
