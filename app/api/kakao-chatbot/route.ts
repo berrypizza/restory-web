@@ -110,21 +110,97 @@ function store(userId: string | null, c: Conversation) {
 }
 
 /*
- * 휴대폰 말풍선·카드 한 줄에는 한글 20자 남짓 들어가고, 카카오는 낱말 중간에서도 줄을 바꿈 ("최/종 금액").
- * 한 줄에 다 안 들어가는 문단은 문장마다 줄을 바꿔 낱말이 두 줄로 쪼개지지 않게 함.
+ * 카톡은 낱말 중간에서도 줄을 바꿈 ("최/종 금액"). 좁은 화면(PC 카톡) 기준 카드 한 줄은 한글 17자,
+ * 말풍선은 19자 남짓이라, 그보다 긴 줄은 먼저 문장마다 나누고, 그래도 길면 띄어쓰기 자리에서 나눔.
+ * 나눌 자리는 쉼표·연결어미(-고, -면) 뒤를 가장 먼저, 조사 뒤를 그다음으로 고르고
+ * "할 수", "한 장", "보내 주세요", "70~100만 원"처럼 붙어 읽히는 말은 떼지 않음.
  */
-const LINE_FIT = 18;
+const FIT = { card: { max: 17, aim: 16 }, bubble: { max: 19.5, aim: 18 } } as const;
+type Fit = (typeof FIT)[keyof typeof FIT];
 const lineWidth = (line: string) =>
   [...line].reduce((n, ch) => n + (/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(ch) ? 1 : /[\s.,·:;()'"!?‘’]/.test(ch) ? 0.3 : /[\x21-\x7e]/.test(ch) ? 0.55 : 1.2), 0);
-const linePerSentence = (text: string) =>
-  text.split("\n").map(line => (lineWidth(line) > LINE_FIT ? line.replace(/([.?!])\s+(?=\S)/g, "$1\n") : line)).join("\n");
+
+/** 이 낱말 뒤에서 줄을 바꾸면 얼마나 어색한지 (작을수록 자연스러움) */
+const breakCost = (word: string) =>
+  /[,.]$/.test(word) ? 0
+  : /(?:고|면|서|며|게|는데|지만|니까|도록|려고|려면|거나|든지)$/.test(word) || /^(?:뒤|후|때|전)(?:에|는|엔)?$/.test(word) ? 1
+  : /(?:를|을|는|은|가|이|이나|에|에서|의|와|과|로|도|만|께|요)$/.test(word) ? 2
+  : 10;
+
+/** 받침이 ㄴ인 꾸밈말(불어난, 동의하신)인지 */
+const modifier = (word: string) => {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  return code >= 0 && code < 11172 && code % 28 === 4;
+};
+
+/** 떼면 어색한 말은 한 덩어리로 묶음 */
+function phrases(line: string): string[] {
+  return line.split(" ").reduce<string[]>((acc, word, i, all) => {
+    const prev = acc.at(-1);
+    const glue = prev !== undefined && (
+      (/[\d만]$/.test(prev) && /^원/.test(word)) ||                       // 70~100만 원
+      /^(?:수|것|거|때|줄)(?:가|를|을|는|은|이|도|만|에)?$/.test(word) ||       // 할 수, 볼 때
+      (/(?:^| )(?:한|두|세|몇|이|그|각|첫)$/.test(prev)) ||                  // 한 장, 이 용도
+      (/[을를]$/.test(prev) && /^(?:한|두|몇)$/.test(word) && /,$/.test(all[i + 1] ?? "")) || // 전체를 한 장,
+      (/에$/.test(prev) && /^(?:따라|대해|관해|비해|맞춰)/.test(word)) ||           // 정도에 따라
+      (/에$/.test(prev) && modifier(word)) ||                                // 물에 불어난
+      (/[을를]$/.test(prev) && /^[가-힣][고면서]$/.test(word)) ||               // 위치를 보고
+      (/[아어여해내려봐줘와워]$/.test(prev) && /^(?:주|드|두|보|놓|있)/.test(word)) // 보내 주세요, 찍어 보내
+    );
+    if (glue) acc[acc.length - 1] = `${prev} ${word}`;
+    else acc.push(word);
+    return acc;
+  }, []);
+}
+
+/** 긴 줄을 자연스러운 자리에서 비슷한 길이로 나눔 */
+function breakLine(line: string, fit: Fit): string {
+  if (lineWidth(line) <= fit.max + 0.01) return line;
+  const words = phrases(line);
+  const widths = words.map(lineWidth);
+  const n = words.length;
+  let best: { cost: number; cuts: number[] } | null = null;
+  // 어색한 자리에서 끊느니 한 줄 더 쓰는 편을 고름 — 줄 수·길이 차이·끊는 자리를 함께 따져 가장 자연스러운 조합
+  const fewest = Math.max(2, Math.ceil(lineWidth(line) / fit.aim));
+  for (let parts = fewest; parts <= Math.min(n, 4, fewest + 1); parts++) {
+    const search = (start: number, left: number, cuts: number[]) => {
+      if (left === 1) {
+        const all = [...cuts, n];
+        let from = 0;
+        let cost = 0;
+        const avg = lineWidth(line) / parts;
+        for (const end of all) {
+          const width = widths.slice(from, end).reduce((a, b) => a + b, 0) + 0.3 * (end - from - 1);
+          if (width > fit.max + 0.01) return;
+          cost += (width - avg) ** 2 / 20 + (end < n ? breakCost(words[end - 1]) : 0);
+          from = end;
+        }
+        cost += (parts - fewest) * 5;
+        if (!best || cost < best.cost) best = { cost, cuts };
+        return;
+      }
+      for (let cut = start + 1; cut <= n - left + 1; cut++) search(cut, left - 1, [...cuts, cut]);
+    };
+    search(0, parts, []);
+  }
+  if (!best) return line;
+  const { cuts } = best as { cost: number; cuts: number[] };
+  return [0, ...cuts].map((from, i) => words.slice(from, [...cuts, n][i]).join(" ")).join("\n");
+}
+
+const fitText = (text: string, fit: Fit) =>
+  text
+    .split("\n")
+    .flatMap(line => (lineWidth(line) > fit.max + 0.01 ? line.replace(/([.?!])\s+(?=\S)/g, "$1\n").split("\n") : [line]))
+    .map(line => breakLine(line, fit))
+    .join("\n");
 
 function fitLines(output: Output): Output {
   const simple = output.simpleText as { text?: string } | undefined;
-  if (simple?.text) return { ...output, simpleText: { ...simple, text: linePerSentence(simple.text) } };
+  if (simple?.text) return { ...output, simpleText: { ...simple, text: fitText(simple.text, FIT.bubble) } };
   for (const key of ["textCard", "basicCard"] as const) {
     const card = output[key] as { description?: string } | undefined;
-    if (card?.description) return { ...output, [key]: { ...card, description: linePerSentence(card.description) } };
+    if (card?.description) return { ...output, [key]: { ...card, description: fitText(card.description, FIT.card) } };
   }
   return output;
 }
