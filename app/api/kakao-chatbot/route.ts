@@ -109,10 +109,30 @@ function store(userId: string | null, c: Conversation) {
   after(() => persistConversation(userId, snapshot));
 }
 
+/*
+ * 휴대폰 말풍선·카드 한 줄에는 한글 20자 남짓 들어가고, 카카오는 낱말 중간에서도 줄을 바꿈 ("최/종 금액").
+ * 한 줄에 다 안 들어가는 문단은 문장마다 줄을 바꿔 낱말이 두 줄로 쪼개지지 않게 함.
+ */
+const LINE_FIT = 18;
+const lineWidth = (line: string) =>
+  [...line].reduce((n, ch) => n + (/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(ch) ? 1 : /[\s.,·:;()'"!?‘’]/.test(ch) ? 0.3 : /[\x21-\x7e]/.test(ch) ? 0.55 : 1.2), 0);
+const linePerSentence = (text: string) =>
+  text.split("\n").map(line => (lineWidth(line) > LINE_FIT ? line.replace(/([.?!])\s+(?=\S)/g, "$1\n") : line)).join("\n");
+
+function fitLines(output: Output): Output {
+  const simple = output.simpleText as { text?: string } | undefined;
+  if (simple?.text) return { ...output, simpleText: { ...simple, text: linePerSentence(simple.text) } };
+  for (const key of ["textCard", "basicCard"] as const) {
+    const card = output[key] as { description?: string } | undefined;
+    if (card?.description) return { ...output, [key]: { ...card, description: linePerSentence(card.description) } };
+  }
+  return output;
+}
+
 function body(outputs: Output[], quickReplies: Output[], answer: string) {
   return {
     version: "2.0",
-    template: { outputs, ...(quickReplies.length ? { quickReplies } : {}) },
+    template: { outputs: outputs.map(fitLines), ...(quickReplies.length ? { quickReplies } : {}) },
     data: { answer },
   };
 }

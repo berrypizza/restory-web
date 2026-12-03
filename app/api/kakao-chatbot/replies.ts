@@ -63,7 +63,7 @@ const OTHER_GUIDE = {
 // 단계마다 버튼 이름이 달라서(사진 보내기·사진부터 보낼게요·사진 추가) 📷 표시로 가리킴
 const HOW_TO_SEND = "아래 📷 버튼을 누르면 앨범에서 바로 골라 보낼 수 있어요.";
 // 사진 보내기 버튼(보안 이미지)은 휴대폰에서만 열림 — 말풍선 안내에는 PC 방법도 덧붙임
-const HOW_TO_SEND_ANY = `${HOW_TO_SEND}\nPC에서는 입력창 아래 파일 버튼으로 보내 주세요.`;
+const HOW_TO_SEND_ANY = `${HOW_TO_SEND}\nPC에서는 아래 파일 버튼으로 보내 주세요.`;
 
 export const itemLabel = (item: Item) => (item === "other" ? "기타 가구" : services[item].label);
 /** 고객에게 보여줄 품목 이름 — 목록에 없는 가구는 고객이 말한 이름(예: 식탁) */
@@ -89,8 +89,10 @@ const ITEM_HINTS: readonly [Item, RegExp][] = [
   ["doors", /(?:싱크대|상부장|하부장|주방)(?:의)?문(?!의)/],
   ["upper", /상부장|싱크대(?:위|윗)장/],
   ["lower", /하부장|싱크대.*(?:밑|바닥).*(?:썩|불어|물)/],
-  ["chairs", /의자.*(?:천|가죽|시트|방석|찢|벗겨|해[졌지]|닳)/],
+  ["chairs", /의자.*(?:천|가죽|시트|방석|찢|벗겨|해[졌지]|닳)|가죽의자/],
   ["sofa", /소파.*(?:꺼|내려앉|주저앉|푹|가라앉)/],
+  // 버튼 이름 "가죽 수선"을 직접 치거나 "가죽 소파가 벗겨졌어요"처럼 가죽이 먼저 나오는 말
+  ["leather", /가죽(?:수선|수리|보수|복원|염색)|가죽.*(?:벗겨|갈라|찢|해[졌지]|까[졌지]|일어나|들뜨)|^가죽(?:이요|요|예요)?$/],
 ];
 // 목록에 없는 가구 — 기타 가구로 받고 이름만 남김
 const FURNITURE = /(식탁의자|식탁|책상|테이블|침대|옷장|장롱|붙박이장|서랍장|신발장|수납장|화장대|책장|선반|거실장|tv장|티비장|협탁|의자|소파|현관문|중문|문짝)/;
@@ -160,7 +162,7 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
     // 버튼 설명은 빼고, 금액은 숫자로 말할 수 있는 품목만 짧게 — 없으면 사진을 보내면 무엇을 받는지 알려 줌
     const paragraphs = [guide.overview, `📷 ${guide.photos}`];
     const price = item === "other" ? undefined : SHORT_PRICE[item];
-    paragraphs.push(`💰 ${price ?? "사진을 보고 담당자가 예상 비용을 알려드려요."}`);
+    paragraphs.push(`💰 ${price ?? "사진을 보고 예상 비용을 알려드려요."}`);
     return {
       title: "1/3 · 사진을 보내 주세요",
       text: fit(paragraphs),
@@ -225,7 +227,7 @@ function skippedGuide(c: Conversation) {
 }
 
 export function fallback(c?: Conversation): Reply {
-  return { lead: `그 부분은 담당자가 ${c?.noPhoto ? "확인하고" : "사진을 보고"} 정확히 알려드릴게요.` };
+  return { lead: `그건 담당자가 ${c?.noPhoto ? "확인하고" : "사진을 보고"} 알려드려요.` };
 }
 
 const restartCommands = new Set(["처음으로", "처음부터", "시작", "시작하기", "홈", "새상담", "다른품목상담"]);
@@ -412,8 +414,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/가격|비용|견적|얼마|금액|단가/.test(text)) {
     if (guide && c.service && c.service !== "other") {
       const answer = PRICE_ANSWER[c.service] ?? guide.cost;
-      // 숫자로 말할 수 없는 품목은 "달라요"로 끝내지 않고 누가 금액을 알려 주는지까지 말함
-      const next = /\d/.test(answer) ? "" : ` 담당자가 ${c.noPhoto ? "내용을 확인하고" : "사진을 보고"} 금액을 알려드려요.`;
+      // 숫자로 말할 수 없는 품목은 "달라요"로 끝내지 않고 누가 금액을 알려 주는지까지 말함 (답에 이미 있으면 되풀이하지 않음)
+      const next = /\d|(?:비용|금액)을 안내/.test(answer) ? "" : ` 담당자가 ${c.noPhoto ? "내용을 확인하고" : "사진을 보고"} 금액을 알려드려요.`;
       return say(`💰 ${answer}${next}`);
     }
     if (c.service === "other") return say(`${topic(itemName(c))} 담당자가 ${c.noPhoto ? "확인하고" : "사진을 보고"} 예상 비용을 알려드려요.`);
