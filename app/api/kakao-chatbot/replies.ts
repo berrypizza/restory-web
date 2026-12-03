@@ -350,8 +350,11 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // 품목을 정한 뒤 다른 품목을 말하면 바꿈 — 단 "상부장도 되나요?"처럼 묻는 말은 질문으로 답함
   const asking = /[?？]|나요|까요|되요|돼요|가능|도(?:되|돼|봐|해)/.test(text);
   const known = asking ? null : findKnownItem(text);
+  // '기타 가구'를 고른 뒤 "식탁 다리가 흔들려요"처럼 가구 이름을 말하면 그 이름으로 받음 (함께 볼 다른 가구로 보지 않음)
+  const namedOther = c.service === "other" && !c.otherLabel && !findKnownItem(text) ? FURNITURE.exec(plainText(text))?.[1] : undefined;
   const found: { item: Item; label?: string } | null = !c.service ? findItem(text)
-    : known ? { item: known } : /^기타(?:가구|문의)?$/.test(text) ? { item: "other" } : null;
+    : known ? { item: known } : /^기타(?:가구|문의)?$/.test(text) ? { item: "other" }
+    : namedOther ? { item: "other", label: namedOther.replace(/^(?:tv|티비)장$/, "TV장") } : null;
   const changedFrom = c.service;
   // "의자랑 소파 둘 다요"처럼 여러 가구를 말하면 첫 가구로 진행하고 나머지도 받았다고 알려 줌 (고객이 쓴 말은 접수 메모에 남음)
   const parts = utterance.split(/이랑|랑|하고|그리고|및|,|\/|(?<=[가-힣])[와과]\s/);
@@ -360,6 +363,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const alsoItems = found || (c.service && !asking) ? [...new Set((found ? parts.slice(1) : parts).map(partName)
     .filter((name): name is string => typeof name === "string" && name !== (found ? found.label : c.otherLabel) && !(c.service && itemName(c).includes(name))))] : [];
   const newService = Boolean(found && (found.item !== c.service || (found.label ?? null) !== c.otherLabel));
+  const labelBefore = c.otherLabel;
   if (found) {
     c.service = found.item;
     c.otherLabel = found.item === "other" ? (found.label ?? null) : null;
@@ -377,6 +381,11 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     // 뒤에 붙은 말이 시·구·동 이름이거나 "수원 영통"처럼 두세 글자 동네 이름일 때만 함께 남김
     // ("부산인데 가능한가요"는 "부산"만, "서울 근처"는 "서울"만)
     c.areaLabel = spoken.length <= 20 && AREA_WITH_DISTRICT.test(spoken) && spoken.includes(area.label) ? spoken : area.label;
+    // 긴 문장 속에 "인천 서구예요"처럼 시·구·동이 붙어 있어도 함께 남김 (번지 같은 상세 주소는 남기지 않음)
+    if (area.kind === "metro" && c.areaLabel === area.label) {
+      const district = new RegExp(`${area.label}\\s?([가-힣]{1,6}(?:시|구|군|동|읍|면))`).exec(utterance)?.[1];
+      if (district && !NOT_PLACE.test(district) && area.label.length + district.length < 20) c.areaLabel = `${area.label} ${district}`;
+    }
     place = c.areaLabel;
     consumed = true;
   } else if (!attached && !found) {
@@ -447,6 +456,9 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   if (unavailable) return say("괜찮아요. 사진 없이도 상담할 수 있어요.");
   if (area?.kind === "other") return say(`${area.label}도 거리와 작업 내용을 보고 가능하면 찾아가요.`);
+  if (newService && changedFrom === "other" && !labelBefore && c.otherLabel) {
+    return say(asking ? `네, ${also(c.otherLabel)} 상담해 드려요.` : `${c.otherLabel}${ro(c.otherLabel)} 적어 둘게요.`);
+  }
   if (newService && changedFrom) return say(`품목을 ${itemName(c)}${ro(itemName(c))} 바꿀게요.`);
   if (newService && c.service === "other" && c.otherLabel) return say(`네, ${also(c.otherLabel)} 상담해 드려요 🙂`);
   if (newService) return say(skippedGuide(c) ?? (/[?？]|나요|까요|되요|돼요|주세요/.test(utterance) ? "네, 상담해 드려요 🙂" : undefined));
