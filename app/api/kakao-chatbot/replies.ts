@@ -28,6 +28,8 @@ export const PHOTO_BLOCK_ID = "6b102b07e3146b3ebc76c35f";
  */
 export const CHAT_BLOCK_ID = "6b1030cab4d556da1826f364";
 export const PHONE_NUMBER = "1688-2957";
+/** 접수 뒤 연락 약속 — 사장님이 정한 시간 (2026-12-04) */
+export const CONTACT_WITHIN = "24시간 안에";
 const sendPhoto = (label = "📷 사진 보내기"): Choice => ({ label, message: "사진 보내기", pick: "photo:plugin", block: PHOTO_BLOCK_ID });
 
 export const COUNSELOR_LABEL = "리스토리 AI 상담사 리사";
@@ -196,7 +198,7 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
   };
   if (step === "done") return {
     title: "접수됐어요 ✅",
-    text: `${summary(c)}\n\n담당자가 ${c.photos ? "사진을 보고 " : "내용을 확인하고 "}남겨 주신 번호로 연락드릴게요.\n급하시면 ${PHONE_NUMBER}로 전화 주세요.`,
+    text: `${summary(c)}\n\n담당자가 ${c.photos ? "사진을 보고 " : "내용을 확인하고 "}${CONTACT_WITHIN} 연락드릴게요.\n급하시면 ${PHONE_NUMBER}로 전화 주세요.`,
     choices: [{ label: "처음으로", message: "처음으로", pick: "restart" }],
     button: "카톡으로 상담",
     call: true,
@@ -231,6 +233,7 @@ function skippedGuide(c: Conversation) {
 /** 정해진 답이 없을 때 — 묻는 말이면 담당자가 답한다고, 사정을 적은 말이면 전해 둔다고 함 (고객이 쓴 말은 접수 메모에 남음) */
 export function fallback(c?: Conversation, utterance = ""): Reply {
   const asking = !utterance || /[?？]|나요|까요|되요|돼요|되나|가능|어떻|어떡|뭐|왜|얼마|언제|어디|있어요|있나/.test(utterance);
+  if (c?.submitted && !asking) return { lead: AFTER_FILED_NOTE, handoff: true };
   return { lead: asking ? `그건 담당자가 ${c?.noPhoto ? "확인하고" : "사진을 보고"} 알려드려요.` : "말씀하신 내용은 담당자에게 전해 둘게요." };
 }
 
@@ -288,6 +291,24 @@ function applyPick(pick: string, c: Conversation): Reply | null {
   return null;
 }
 
+/** 접수를 마친 뒤 새로 적은 말·사진은 접수에 붙지 않음 — "전해 둘게요" 대신 담당자 채팅으로 이어 줌 */
+const AFTER_FILED_NOTE = "접수 뒤에 더하실 말씀은 담당자 채팅에 남겨 주세요. 바로 확인해요.";
+
+function afterFiled(text: string, utterance: string, attached: boolean): Reply | null {
+  if (attached || /사진.{0,4}(?:더|추가|보낼|보내|올릴|올려|첨부)|사진(?:을|도)?다시/.test(text)) {
+    return { lead: "접수 뒤 사진은 담당자 채팅으로 보내 주세요. 바로 볼 수 있어요.", handoff: true };
+  }
+  if (/취소|안할래|안할게|안할께|안해요|필요없|안해도돼/.test(text)) return { lead: "접수 취소는 담당자가 바로 도와드려요.", handoff: true };
+  if (/^(?:됐어요|됐습니다|그만|됐어)$/.test(text)) return { lead: `네, 담당자가 ${CONTACT_WITHIN} 연락드릴게요 🙂` };
+  if (readPhoneNumber(utterance) || /(?:번호|연락처).{0,6}(?:잘못|틀|바꾸|바꿔|바꿀|변경)|다른(?:번호|연락처|전화)/.test(text)) {
+    return { lead: "새 번호는 담당자 채팅으로 알려 주세요. 바로 바꿔 드려요.", handoff: true };
+  }
+  if (/언제|몇시|아직|안와|안오|없어요|기다/.test(text) && /연락|전화|답장|답변|회신/.test(text)) {
+    return { lead: `담당자가 ${CONTACT_WITHIN} 남겨 주신 번호로 연락드려요.\n급하시면 ${PHONE_NUMBER}로 바로 전화하셔도 돼요.` };
+  }
+  return null;
+}
+
 export function answerTurn(body: SkillRequest, utterance: string, attachedCount: number, c: Conversation): Reply | null {
   const attached = attachedCount > 0;
   const text = utterance.replace(/\s+/g, "").replace(/[.!?~。！？]+$/, "").toLowerCase();
@@ -310,6 +331,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   if (/^(?:상담직원|상담원|상담사|담당자|직원|사람)$|(?:상담직원|상담원|상담사|담당자|사람|직원)(?:에게|한테|이랑|과|와)?(?:직접)?(?:문의|연결|상담|채팅|통화|얘기|대화|바꿔)/.test(text)) {
     return { handoff: true };
+  }
+  if (c.submitted) {
+    const filed = afterFiled(text, utterance, attached);
+    if (filed) return filed;
   }
   // 그만두겠다는 말에는 붙잡지 않고 언제든 다시 이어갈 수 있다고만 함 (번호까지 남긴 뒤라면 취소는 담당자가 도움)
   if (/^(?:안할래요|안할게요|안할께요|안해요|안할래|됐어요|됐습니다|그만|그만할게요|그만할래요|그만둘게요|취소|취소할게요|취소해주세요|상담취소|접수취소|필요없어요|안해도돼요|다음에할게요|나중에할게요|나중에다시할게요|생각해볼게요|생각좀해볼게요|좀더생각해볼게요)$/.test(text)) {
@@ -352,11 +377,11 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (attached) {
     c.photos = Math.min(c.photos + attachedCount, 99);
     consumed = true;
-  } else if (reportedPhoto && !c.photos) {
+  } else if (reportedPhoto && !c.photos && !c.submitted) {
     c.photos = 1;
     consumed = true;
   }
-  const unavailable = !attached && /사진.{0,8}(?:없|못|어려|나중|이따|힘들)/.test(text);
+  const unavailable = !attached && !c.submitted && /사진.{0,8}(?:없|못|어려|나중|이따|힘들)/.test(text);
   if (unavailable) {
     c.noPhoto = true;
     consumed = true;
@@ -369,7 +394,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const known = asking ? null : findKnownItem(text);
   // '기타 가구'를 고른 뒤 "식탁 다리가 흔들려요"처럼 가구 이름을 말하면 그 이름으로 받음 (함께 볼 다른 가구로 보지 않음)
   const namedOther = c.service === "other" && !c.otherLabel && !findKnownItem(text) ? FURNITURE.exec(plainText(text))?.[1] : undefined;
-  const found: { item: Item; label?: string } | null = !c.service ? findItem(text)
+  const found: { item: Item; label?: string } | null = c.submitted ? null : !c.service ? findItem(text)
     : known ? { item: known } : /^기타(?:가구|문의)?$/.test(text) ? { item: "other" }
     : namedOther ? { item: "other", label: namedOther.replace(/^(?:tv|티비)장$/, "TV장") } : null;
   const changedFrom = c.service;
@@ -377,7 +402,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const parts = utterance.split(/이랑|랑|하고|그리고|및|,|\/|(?<=[가-힣])[와과]\s|(?<=[었았했])고\s/);
   const partName = (part: string) => FURNITURE.exec(plainText(part))?.[1] ?? (findKnownItem(part) ? itemLabel(findKnownItem(part) as Item) : null);
   // 품목을 정한 뒤 "식탁하고 의자 6개요"처럼 가구를 더 말해도 받아 둠 (지금 품목과 같은 이름은 뺌)
-  const alsoItems = found || (c.service && !asking) ? [...new Set((found ? parts.slice(1) : parts).map(partName)
+  const alsoItems = !c.submitted && (found || (c.service && !asking)) ? [...new Set((found ? parts.slice(1) : parts).map(partName)
     .filter((name): name is string => typeof name === "string" && name !== (found ? found.label : c.otherLabel) && !(c.service && itemName(c).includes(name))))] : [];
   const newService = Boolean(found && (found.item !== c.service || (found.label ?? null) !== c.otherLabel));
   const labelBefore = c.otherLabel;
@@ -391,7 +416,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const acks: string[] = [];
   const area = findArea(utterance);
   let place: string | null = null;
-  if (area) {
+  if (area && !c.submitted) {
     c.area = area.kind;
     // "인천 서구"처럼 짧게 지역만 적었으면 구·동까지 남김 (숫자가 섞인 상세 주소는 남기지 않음)
     const spoken = utterance.trim().replace(/\s+/g, " ").replace(/(?:이요|이에요|예요|입니다|요)$/, "");
@@ -405,7 +430,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     }
     place = c.areaLabel;
     consumed = true;
-  } else if (!attached && !found) {
+  } else if (!attached && !found && !c.submitted) {
     // 목록에 없는 동네 이름(예: 가정동이요)도 받아 둠
     const named = PLACE_ONLY.exec(utterance.trim())?.[1];
     if (named && !NOT_PLACE.test(named)) {
@@ -441,10 +466,12 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const visit = /방문|와(?:주|줄|도|요|서)|오(?:시|실|세요|셔|나요|면)|가능|시공|작업|일정|예약|괜찮|좋아요|좋겠/.test(text);
   const onlyWhen = when && text.replace(/(?:에|이요|요|이에요|예요|쯤|정도|으로|로)+$/, "") === when.replace(/\s/g, "");
   if (when && !/사진/.test(text) && (visit || onlyWhen)) {
+    if (c.submitted) return say(`${asking ? `${when} 방문이 되는지는` : "방문 날짜는"} 담당자가 연락드릴 때 함께 정해요.`);
     return say(asking ? `${when} 방문이 가능한지 담당자가 확인해서 알려드려요.` : `${when} 방문으로 담당자에게 전해 둘게요.`);
   }
   // "주말에 상부장이 떨어졌어요"처럼 사정을 말한 문장은 방문 날짜 질문으로 보지 않음
   if (/언제|일정|예약|가능한날|방문시간|몇시|시간대|빨리|급해/.test(text) || (/오전|오후|주말|토요일|일요일|공휴일|저녁|오늘|내일|평일/.test(text) && visit)) {
+    if (c.submitted) return say("방문 날짜는 담당자가 연락드릴 때 함께 정해요.");
     return say("담당자가 가장 빠른 방문 날짜를 알려드려요. 원하는 날이 있으면 편하게 적어 주세요.");
   }
   if (/방문(?:가능|되|돼|해주|오시|와주)|오시나|와주시나|와주세요|올수있|오실수/.test(text) && !area) {
@@ -464,7 +491,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   // "의자 4개요"처럼 수량만 알려 주면 받아 둠 (고객이 쓴 말은 접수 메모에 남음) — AI가 "가능해요"로 확답하지 않게 정해진 답으로
   const count = /(\d{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s?(?:개|짝|세트|조|칸|쪽)/.exec(utterance);
-  if (count && !/[?？]|나요|까요|되요|돼요|얼마/.test(text)) {
+  if (count && !c.submitted && !/[?？]|나요|까요|되요|돼요|얼마/.test(text)) {
     const unit = count[0].slice(count[1].length).trim();
     return say(`네, ${/\d/.test(count[1]) ? count[1] + unit : `${count[1]} ${unit}`} 모두 함께 봐 드릴게요. 수량은 담당자에게 전해 둘게요.`);
   }
@@ -473,7 +500,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say(`리스토리 대표번호는 ${PHONE_NUMBER}이에요. 바로 전화하셔도 돼요.`);
   }
   if (/전화(?:로)?(?:주세요|주실|줘|해주|부탁|상담|통화|받고|주시|드려도|요청)|통화(?:가능|하고|원해|해주|할수)|콜백/.test(text)) {
-    if (c.submitted) return say("남겨 주신 번호로 담당자가 전화드릴게요.");
+    if (c.submitted) return say(`남겨 주신 번호로 담당자가 ${CONTACT_WITHIN} 전화드릴게요.`);
     const asked = nextStep(c) === "confirm" || nextStep(c) === "phone";
     return say(asked ? "번호를 보내 주시면 담당자가 전화드릴게요." : "네, 담당자가 전화로 안내해 드릴게요. 번호는 마지막 단계에서 받아요.");
   }
@@ -482,7 +509,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say("상부장 처짐 수리는 3년, PET 문짝은 물에 불어 부푸는 문제를 3년 보증해요. 다른 작업은 담당자가 견적과 함께 안내해 드려요.");
   }
   if (/주소|전화번호|연락처/.test(text)) {
-    return say("상세 주소는 담당자가 방문 일정을 정할 때 여쭤봐요. 연락처는 마지막 단계에서 받아요.");
+    const late = c.submitted || nextStep(c) === "confirm" || nextStep(c) === "phone";
+    return say(`상세 주소는 담당자가 방문 일정을 정할 때 여쭤봐요.${late ? "" : " 연락처는 마지막 단계에서 받아요."}`);
   }
 
   // ── 정보를 받았으면 확인 한 줄 + 다음 단계 ──
@@ -508,6 +536,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   // 자모·영문만 친 말(예: ㅁㄴㅇㄹ, asdf)에는 아는 척 답하지 않음 — 아래에 지금 할 일을 한 줄로 다시 알려 줌
   if (!/[가-힣0-9]/.test(text) && /[ㄱ-ㅎㅏ-ㅣa-z]/.test(text) && text.length <= 20) return { lead: "제가 잘 알아듣지 못했어요." };
+  if (c.submitted && !/[?？]|나요|까요|되요|돼요|되나|가능|어떻|어떡|뭐|왜|얼마|언제|어디|있나/.test(text)) return { lead: AFTER_FILED_NOTE, handoff: true };
   return null;
 }
 

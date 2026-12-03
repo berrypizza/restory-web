@@ -29,7 +29,7 @@ const SYSTEM_PROMPT = `너는 ${COUNSELOR_LABEL}다. 카카오톡에서 가구 �
 검토 전에는 수리 가능 여부, 원인, 색상 일치, 금액, 방문 일정을 확정하지 않는다. 모르는 작업이나 정책은 담당자가 확인한다고 짧게 말한다.
 예) 고객: 식탁 다리가 흔들리는데 고쳐주시나요? → 식탁 다리 흔들림도 상담해 드려요. 고칠 수 있는지는 사진을 보고 담당자가 알려드릴게요.
 사진을 직접 살펴봤다거나 접수·예약·연결을 마쳤다고 말하지 않는다. 상세 주소나 연락처를 묻지 않는다.
-전화 상담도 한다: 고객이 이 채팅에 번호를 남기면 담당자가 전화하고, 급하면 대표번호 1688-2957로 바로 걸 수 있다. "전화 상담은 어렵다"고 말하지 않는다.
+전화 상담도 한다: 고객이 이 채팅에 번호를 남기면 담당자가 전화하고, 급하면 대표번호 1688-2957로 바로 걸 수 있다. "전화 상담은 어렵다"고 말하지 않는다. 번호를 남기면 담당자가 24시간 안에 연락한다.
 상부장이 떨어질 위험이 있으면 사용을 멈추고 장 아래를 피하도록 안내한다. 인사, 맺음말, 마크다운, 대괄호, 버튼 이름은 쓰지 않는다.`;
 
 type Output = Record<string, unknown>;
@@ -288,6 +288,7 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
     c.areaLabel && `지역: ${c.areaLabel}`,
     c.photos > 0 && `사진 ${c.photos}장 받음`,
     c.noPhoto && "고객은 사진이 없음 — 사진 이야기를 하지 말 것",
+    c.submitted && "이미 번호를 받아 접수를 마쳤음 — 번호·사진·지역을 다시 달라고 하지 말 것",
   ].filter(Boolean).join(", ");
   const response = await openai.responses.create({
     model: "gpt-4.1-mini",
@@ -345,7 +346,8 @@ export async function POST(request: Request) {
       after(() => saveIntake(snapshot, null, Date.now() + 8000, false).then(() => undefined));
     };
     if (direct?.submitPhone) return answerWithIntake(direct.submitPhone, c, userId, firstTurn, callbackUrl);
-    if (direct && callbackUrl && apiKey && photoUrls.length) {
+    // 접수를 마친 뒤 온 사진은 접수에 붙지 않으므로 읽지 않고 담당자 채팅으로 안내함
+    if (direct && callbackUrl && apiKey && photoUrls.length && !c.submitted) {
       // 받은 상태는 먼저 저장해 두어 판독 중에 온 다음 메시지도 이어지게 함
       saveConversation(userId, c);
       return answerWithPhotoRead(callbackUrl, photoUrls, direct.lead ?? "사진 잘 받았어요 👍", c, userId, firstTurn, apiKey);
