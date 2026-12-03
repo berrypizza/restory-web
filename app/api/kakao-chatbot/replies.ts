@@ -207,7 +207,7 @@ function skippedGuide(c: Conversation) {
 }
 
 export function fallback(c?: Conversation): Reply {
-  return { lead: `좋은 질문이에요. 그 부분은 담당자가 ${c?.noPhoto ? "확인하고" : "사진을 보고"} 정확히 알려드릴게요.` };
+  return { lead: `네, 그 부분은 담당자가 ${c?.noPhoto ? "확인하고" : "사진을 보고"} 정확히 알려드릴게요.` };
 }
 
 const restartCommands = new Set(["처음으로", "처음부터", "시작", "시작하기", "홈", "새상담", "다른품목상담"]);
@@ -238,7 +238,9 @@ function applyPick(pick: string, c: Conversation): Reply | null {
   }
   if (pick === "phone:skip") {
     c.phoneAsked = false;
-    return { lead: "좋아요. 담당자가 카톡으로 이어서 안내해 드릴게요.", handoff: true };
+    // 사진이나 품목·지역을 받았으면 이미 접수함에 올라가 있음
+    const filed = c.photos > 0 || Boolean(c.service && c.noPhoto && c.area);
+    return { lead: filed ? "좋아요. 지금까지 내용은 담당자에게 넘겨 뒀어요. 카톡으로 이어서 안내해 드릴게요." : "좋아요. 담당자가 카톡으로 이어서 안내해 드릴게요.", handoff: true };
   }
   if (pick === "photo:more") {
     c.phoneAsked = false;
@@ -304,7 +306,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/사진(?:을)?(?:더|추가)/.test(text) && !attached) return applyPick("photo:more", c);
   if (/^사진(?:부터|먼저)(?:보낼게요|보낼께요|보낼게|보내도되나요)?$/.test(text)) return applyPick("photo:first", c);
   if (/^(?:번호|전화번호|연락처)(?:남길게요|남길께요|남기기|남길게|드릴게요)$/.test(text)) return applyPick("phone:start", c) ?? {};
-  if (/^(?:카톡|카카오톡)으로만?(?:상담|할게요|상담할게요)/.test(text)) return applyPick("phone:skip", c);
+  if (/^(?:그냥|번호없이|번호는됐고)?(?:카톡|카카오톡|채팅)으로만?(?:상담|할게요|할께요|해주세요|해요|얘기)/.test(text)) return applyPick("phone:skip", c);
 
   // ── 고객이 준 정보는 순서와 상관없이 먼저 채움 ──
   const before = nextStep(c);
@@ -332,6 +334,12 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const found: { item: Item; label?: string } | null = !c.service ? findItem(text)
     : known ? { item: known } : /^기타(?:가구|문의)?$/.test(text) ? { item: "other" } : null;
   const changedFrom = c.service;
+  // "의자랑 소파 둘 다요"처럼 여러 가구를 말하면 첫 가구로 진행하고 나머지도 받았다고 알려 줌 (고객이 쓴 말은 접수 메모에 남음)
+  const parts = utterance.split(/이랑|랑|하고|그리고|및|,|\/|(?<=[가-힣])[와과]\s/);
+  const partName = (part: string) => FURNITURE.exec(plainText(part))?.[1] ?? (findKnownItem(part) ? itemLabel(findKnownItem(part) as Item) : null);
+  // 품목을 정한 뒤 "식탁하고 의자 6개요"처럼 가구를 더 말해도 받아 둠 (지금 품목과 같은 이름은 뺌)
+  const alsoItems = found || (c.service && !asking) ? [...new Set((found ? parts.slice(1) : parts).map(partName)
+    .filter((name): name is string => typeof name === "string" && name !== (found ? found.label : c.otherLabel) && !(c.service && itemName(c).includes(name))))] : [];
   const newService = Boolean(found && (found.item !== c.service || (found.label ?? null) !== c.otherLabel));
   if (found) {
     c.service = found.item;
@@ -347,7 +355,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     c.area = area.kind;
     // "인천 서구"처럼 짧게 지역만 적었으면 구·동까지 남김 (숫자가 섞인 상세 주소는 남기지 않음)
     const spoken = utterance.trim().replace(/\s+/g, " ").replace(/(?:이요|이에요|예요|입니다|요)$/, "");
-    c.areaLabel = spoken.length <= 20 && /^[가-힣]{2,8}(?: [가-힣]{1,8}){1,2}$/.test(spoken) && spoken.includes(area.label) ? spoken : area.label;
+    // 뒤에 붙은 말이 시·구·동 이름일 때만 함께 남김 ("부산인데 가능한가요"는 "부산"만)
+    c.areaLabel = spoken.length <= 20 && /^[가-힣]{2,8}(?: [가-힣]{1,7}(?:시|구|군|동|읍|면|리)){1,2}$/.test(spoken) && spoken.includes(area.label) ? spoken : area.label;
     place = c.areaLabel;
     consumed = true;
   } else if (!attached && !found) {
@@ -361,7 +370,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     }
   }
   if (place && before !== "area" && nextStep(c) !== "confirm") acks.push(`📍 ${place}${ro(place)} 받아 둘게요.`);
-  const say = (lead?: string): Reply => ({ lead: [...acks, lead].filter(Boolean).join("\n") || undefined });
+  const tail = alsoItems.length ? `${alsoItems.map(also).join(", ")} 함께 적어 둘게요. 담당자가 같이 봐 드려요.` : undefined;
+  const say = (lead?: string): Reply => ({ lead: [...acks, lead, tail].filter(Boolean).join("\n") || undefined });
 
   // ── 중간 질문에는 한두 줄로 답하고 흐름은 그대로 ──
   const guide = c.service && c.service !== "other" ? services[c.service] : null;
@@ -375,7 +385,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     if (c.service === "other") return say(`${topic(itemName(c))} 담당자가 ${c.noPhoto ? "확인하고" : "사진을 보고"} 예상 비용을 알려드려요.`);
     return say("품목마다 달라요. 어떤 가구인지 고르시면 바로 알려드릴게요.");
   }
-  if (/언제|일정|예약|가능한날|방문시간|몇시|시간대|오전|오후|빨리|급해|(?:오늘|내일|주말|평일).*(?:방문|가능|와)/.test(text)) {
+  if (/언제|일정|예약|가능한날|방문시간|몇시|시간대|오전|오후|빨리|급해|주말|토요일|일요일|공휴일|저녁|(?:오늘|내일|평일).*(?:방문|가능|와|오시)/.test(text)) {
     return say("담당자가 가장 빠른 방문 날짜를 알려드려요. 원하는 날이 있으면 편하게 적어 주세요.");
   }
   if (/방문(?:가능|되|돼|해주|오시|와주)|오시나|와주시나|와주세요|올수있|오실수/.test(text) && !area) {
@@ -393,6 +403,12 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     if (c.service === "doors") return say("여러 색상과 무늬 샘플 중에서 고를 수 있어요. 담당자가 상담할 때 샘플을 함께 안내해 드려요.");
     return say("부분 교체는 색 차이가 날 수 있어요. 기존 색과 광택에 가장 가까운 자재를 찾아 비교해 드려요.");
   }
+  // "의자 4개요"처럼 수량만 알려 주면 받아 둠 (고객이 쓴 말은 접수 메모에 남음) — AI가 "가능해요"로 확답하지 않게 정해진 답으로
+  const count = /(\d{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s?(?:개|짝|세트|조|칸|쪽)/.exec(utterance);
+  if (count && !/[?？]|나요|까요|되요|돼요|얼마/.test(text)) {
+    const unit = count[0].slice(count[1].length).trim();
+    return say(`네, ${/\d/.test(count[1]) ? count[1] + unit : `${count[1]} ${unit}`} 모두 함께 봐 드릴게요. 수량은 담당자에게 전해 둘게요.`);
+  }
   if (/주소|전화번호|연락처/.test(text)) {
     return say("상세 주소는 담당자가 방문 일정을 정할 때 여쭤봐요. 연락처는 마지막에 ‘번호 남기기’로 받아요.");
   }
@@ -409,7 +425,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (newService && changedFrom) return say(`품목을 ${itemName(c)}${ro(itemName(c))} 바꿀게요.`);
   if (newService && c.service === "other" && c.otherLabel) return say(`네, ${also(c.otherLabel)} 상담해 드려요 🙂`);
   if (newService) return say(skippedGuide(c) ?? (/[?？]|나요|까요|되요|돼요|주세요/.test(utterance) ? "네, 상담해 드려요 🙂" : undefined));
-  if (consumed) return say();
+  if (consumed || alsoItems.length) return say();
 
   if (greetings.has(text) || !text) return {};
   if (/^(?:감사(?:합니다|해요)?|고마워요|고맙습니다|네|넵|알겠습니다|알겠어요|ㅇㅋ|오케이)$/.test(text)) {

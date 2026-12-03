@@ -8,12 +8,15 @@ import { itemLabel } from "./replies";
  * 사진은 카카오 주소에서 받아 접수 양식과 같은 크기(본 사진 440KB, 미리보기 22KB 이하 JPEG)로 줄여 함께 넣음.
  */
 
-/** 휴대폰·일반 전화번호만 숫자로 돌려줌 (+82 포함). 접수 함수와 같은 규칙 */
+/** 휴대폰·일반 전화번호만 숫자로 돌려줌 (+82 포함). "01012345678 김희숙"처럼 이름이 붙어도 번호만 읽음 */
 export function readPhoneNumber(utterance: string): string | null {
   const compact = utterance.replace(/[\s\-().]/g, "");
-  const match = /^(?:(?:휴대폰|핸드폰|전화|연락처)?번호(?:는|요)?:?)?(\+?82)?(\d{8,11})(?:이요|요|이에요|예요|입니다|으로|로)?$/.exec(compact);
+  // 번호 앞뒤에는 이름이나 "번호는", "으로 연락주세요" 정도의 짧은 말만 (긴 문장 속 숫자는 번호로 보지 않음)
+  const match = /^[가-힣:]{0,10}(\+?82)?(\d{8,11})[가-힣,]{0,16}$/.exec(compact);
   if (!match) return null;
   const digits = match[1] ? `0${match[2].replace(/^0/, "")}` : match[2];
+  // 010은 11자리, 011·016~019는 10~11자리 — "010 123 456"처럼 모자란 번호는 받지 않음
+  if (/^01/.test(digits) && !/^(?:010\d{8}|01[16-9]\d{7,8})$/.test(digits)) return null;
   return /^(?:0[1-9]\d{7,9}|050\d{9})$/.test(digits) ? digits : null;
 }
 

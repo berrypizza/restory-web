@@ -189,7 +189,7 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
     .filter(line => line && !(line.length <= 14 && !/[.!?요다]$/.test(line)))
     .join("\n");
   // 사진을 보기 전에 "수리 가능합니다"처럼 확답하면 정해진 답으로 바꿈
-  if (/(?:수리|교체|작업|보수)\s?(?:가능합니다|가능해요|할 수 있습니다)/.test(text)) return fallback(c);
+  if (/(?:수리|교체|작업|보수|천갈이|리폼|시공|복원)(?:도|는|은)?\s?(?:가능합니다|가능해요|할 수 있습니다|할 수 있어요)/.test(text)) return fallback(c);
   const answer = politeAnswer(text, c);
   // Never cut off a sentence or its qualification to fit a Kakao bubble.
   return response.status === "completed" && answer && answer.length <= 220 ? { lead: answer } : fallback(c);
