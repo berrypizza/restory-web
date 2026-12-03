@@ -294,17 +294,28 @@ function applyPick(pick: string, c: Conversation): Reply | null {
 /** 접수를 마친 뒤 새로 적은 말·사진은 접수에 붙지 않음 — "전해 둘게요" 대신 담당자 채팅으로 이어 줌 */
 const AFTER_FILED_NOTE = "접수 뒤에 더하실 말씀은 담당자 채팅에 남겨 주세요. 바로 확인해요.";
 
-function afterFiled(text: string, utterance: string, attached: boolean): Reply | null {
-  if (attached || /사진.{0,4}(?:더|추가|보낼|보내|올릴|올려|첨부)|사진(?:을|도)?다시/.test(text)) {
+/**
+ * 접수 뒤 일 — 이번 대화에서 접수를 마쳤거나(filed), 대화가 비어 있는데(fresh: 30분 지나 상태가 사라진 채 다시 찾아온 고객)
+ * 취소·번호 변경·연락 시간을 물으면 접수를 아는 담당자에게 바로 이어 줌
+ */
+function afterFiled(text: string, utterance: string, attached: boolean, filed: boolean, fresh: boolean): Reply | null {
+  const contactWhen = (/언제|몇시|아직|기다/.test(text) && /연락|전화|답장|답변|회신/.test(text) && !/하면|해도|드리면|걸면/.test(text))
+    || /(?:연락|전화|답장|회신)(?:이|은|가|는)?(?:안와|안오|없|못받)/.test(text);
+  if (!filed && !fresh) return contactWhen ? { lead: `접수를 마치면 담당자가 ${CONTACT_WITHIN} 연락드려요.` } : null;
+  if (filed && (attached || /사진.{0,4}(?:더|추가|보낼|보내|올릴|올려|첨부)|사진(?:을|도)?다시/.test(text))) {
     return { lead: "접수 뒤 사진은 담당자 채팅으로 보내 주세요. 바로 볼 수 있어요.", handoff: true };
   }
-  if (/취소|안할래|안할게|안할께|안해요|필요없|안해도돼/.test(text)) return { lead: "접수 취소는 담당자가 바로 도와드려요.", handoff: true };
-  if (/^(?:됐어요|됐습니다|그만|됐어)$/.test(text)) return { lead: `네, 담당자가 ${CONTACT_WITHIN} 연락드릴게요 🙂` };
-  if (readPhoneNumber(utterance) || /(?:번호|연락처).{0,6}(?:잘못|틀|바꾸|바꿔|바꿀|변경)|다른(?:번호|연락처|전화)/.test(text)) {
+  // 이번 대화에서 접수했으면 그만두겠다는 말은 모두 취소로, 다시 찾아온 고객은 "접수 취소"처럼 분명히 말할 때만
+  const cancel = filed ? /취소|안할래|안할게|안할께|안해요|필요없|안해도돼/ : /(?:접수|예약|상담|신청|방문|견적)(?:을|를|은|는|도|좀|건)?취소|취소.{0,3}(?:접수|예약|상담|신청)/;
+  if (cancel.test(text)) return { lead: "접수 취소는 담당자가 바로 도와드려요.", handoff: true };
+  if (filed && /^(?:됐어요|됐습니다|그만|됐어)$/.test(text)) return { lead: `네, 담당자가 ${CONTACT_WITHIN} 연락드릴게요 🙂` };
+  if ((filed && readPhoneNumber(utterance)) || /(?:번호|연락처).{0,6}(?:잘못|틀|바꾸|바꿔|바꿀|변경)|다른(?:번호|연락처|전화)/.test(text)) {
     return { lead: "새 번호는 담당자 채팅으로 알려 주세요. 바로 바꿔 드려요.", handoff: true };
   }
-  if (/언제|몇시|아직|안와|안오|없어요|기다/.test(text) && /연락|전화|답장|답변|회신/.test(text)) {
-    return { lead: `담당자가 ${CONTACT_WITHIN} 남겨 주신 번호로 연락드려요.\n급하시면 ${PHONE_NUMBER}로 바로 전화하셔도 돼요.` };
+  if (contactWhen) {
+    return filed
+      ? { lead: `담당자가 ${CONTACT_WITHIN} 남겨 주신 번호로 연락드려요.\n급하시면 ${PHONE_NUMBER}로 바로 전화하셔도 돼요.` }
+      : { lead: `접수하셨다면 담당자가 ${CONTACT_WITHIN} 연락드려요.\n아직 연락이 없으면 담당자에게 바로 물어봐 주세요.`, handoff: true };
   }
   return null;
 }
@@ -332,12 +343,11 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/^(?:상담직원|상담원|상담사|담당자|직원|사람)$|(?:상담직원|상담원|상담사|담당자|사람|직원)(?:에게|한테|이랑|과|와)?(?:직접)?(?:문의|연결|상담|채팅|통화|얘기|대화|바꿔)/.test(text)) {
     return { handoff: true };
   }
-  if (c.submitted) {
-    const filed = afterFiled(text, utterance, attached);
-    if (filed) return filed;
-  }
+  const fresh = !c.service && !c.photos && !c.noPhoto && !c.area;
+  const later = afterFiled(text, utterance, attached, c.submitted, fresh);
+  if (later) return later;
   // 그만두겠다는 말에는 붙잡지 않고 언제든 다시 이어갈 수 있다고만 함 (번호까지 남긴 뒤라면 취소는 담당자가 도움)
-  if (/^(?:안할래요|안할게요|안할께요|안해요|안할래|됐어요|됐습니다|그만|그만할게요|그만할래요|그만둘게요|취소|취소할게요|취소해주세요|상담취소|접수취소|필요없어요|안해도돼요|다음에할게요|나중에할게요|나중에다시할게요|생각해볼게요|생각좀해볼게요|좀더생각해볼게요)$/.test(text)) {
+  if (/^(?:안할래요|안할게요|안할께요|안해요|안할래|됐어요|됐습니다|그만|그만할게요|그만할래요|그만둘게요|취소|취소할게요|취소해주세요|(?:상담|접수|예약|신청)(?:은|을|도|좀)?취소(?:할게요|할께요|할래요|해주세요|해줘요|요|하고싶어요|하겠습니다)?|필요없어요|안해도돼요|다음에할게요|나중에할게요|나중에다시할게요|생각해볼게요|생각좀해볼게요|좀더생각해볼게요)$/.test(text)) {
     if (c.submitted) return { lead: "접수 취소는 담당자가 바로 도와드려요.", handoff: true };
     return { lead: "알겠어요. 다시 필요하실 때 언제든 말 걸어 주세요 🙂", quiet: true };
   }
