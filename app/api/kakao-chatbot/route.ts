@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { SITE_URL } from "@/lib/landing-seo";
 import { services } from "@/lib/consultation-services";
-import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, rememberQuestion, saveConversation, type Conversation, type SkillRequest } from "./conversation";
+import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, rememberQuestion, saveConversation, type Conversation, type SkillRequest, type Step } from "./conversation";
 import { canFileIntake, readPhoneNumber, saveIntake } from "./intake";
 import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, itemName, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, stepView, type Choice, type Reply } from "./replies";
 import { readPhotos } from "./vision";
@@ -39,6 +39,14 @@ function respond(reply: Reply, c: Conversation, userId: string | null, firstTurn
   return NextResponse.json(skillResponse(reply, c, firstTurn, () => store(userId, c)));
 }
 
+/** 단계별 한 줄 안내 — 사진·지역·번호 단계에서 다른 질문에 답한 뒤 붙임 */
+const STEP_NUDGE: Partial<Record<Step, { skip: RegExp; text: string }>> = {
+  photo: { skip: /사진|📷/, text: "사진을 보내 주시면 바로 이어서 볼게요 🙂" },
+  area: { skip: /지역|동네|어디/, text: "지역만 알려 주시면 바로 이어서 안내할게요 🙂" },
+  confirm: { skip: /번호|사진/, text: "번호만 보내 주시면 바로 접수돼요 🙂" },
+  phone: { skip: /번호|사진/, text: "번호만 보내 주시면 바로 접수돼요 🙂" },
+};
+
 function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: () => void) {
   const outputs: Output[] = [];
   const operator = (label: string) => ({ label, action: "operator" });
@@ -70,8 +78,9 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
     label: choice.label, action: "block", blockId: choice.block ?? CHAT_BLOCK_ID, messageText: choice.message, extra: extra(choice),
   });
 
-  // 요약 단계에서 질문에 답했으면 번호만 보내면 된다는 걸 한 줄로 다시 알려 줌 (긴 요약 카드를 반복하지 않고)
-  const reminder = repeatStep && step === "confirm" && !/번호|사진/.test(reply.lead ?? "") ? "번호만 보내 주시면 바로 접수돼요 🙂" : undefined;
+  // 같은 단계에서 질문에 답만 했으면 지금 할 일을 한 줄로 다시 알려 줌 (긴 카드를 반복하지 않고, 답에 이미 그 말이 있으면 생략)
+  const nudge = repeatStep ? STEP_NUDGE[step] : undefined;
+  const reminder = nudge && !nudge.skip.test(reply.lead ?? "") ? nudge.text : undefined;
   const lead = firstTurn && !greetOnCard ? [`${COUNSELOR_GREETING} 🙂`, reply.lead].filter(Boolean).join("\n") : [reply.lead, reminder].filter(Boolean).join("\n") || undefined;
   if (lead) outputs.push({ simpleText: { text: lead } });
   // 같은 단계에서 질문만 오갔다면 카드는 다시 띄우지 않고 버튼만 남김 (같은 카드 반복 방지)
