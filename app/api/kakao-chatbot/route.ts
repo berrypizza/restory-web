@@ -308,6 +308,9 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
     .join("\n");
   // 사진을 보기 전에 "수리 가능합니다"처럼 확답하면 정해진 답으로 바꿈
   if (/(?:수리|교체|작업|보수|천갈이|리폼|시공|복원)(?:도|는|은)?\s?(?:가능합니다|가능해요|할 수 있습니다|할 수 있어요)/.test(text)) return fallback(c, utterance);
+  // 정해 두지 않은 조건을 "괜찮아요·필요 없어요·바로 써도 돼요"처럼 확답하면 정해진 답으로 바꿈 (상담해 드린다는 말은 그대로 둠)
+  const claims = /가능해요|괜찮아요|필요(?:하지 않아요|없어요| 없어요)|않아도 돼요|해도 돼요|보여 드릴 수 있어요|바로 (?:사용|쓸)/;
+  if (claims.test(text.replace(/상담(?:은|도)?\s?(?:가능해요|해 드려요)/g, ""))) return fallback(c, utterance);
   const answer = politeAnswer(text, c);
   // Never cut off a sentence or its qualification to fit a Kakao bubble.
   return response.status === "completed" && answer && answer.length <= 220 ? { lead: answer } : fallback(c, utterance);
