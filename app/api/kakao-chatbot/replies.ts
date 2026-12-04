@@ -507,7 +507,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say("리스토리는 싱크대 몸통을 살려서 문짝·서랍 앞판을 바꾸고 고쳐요. 몸통까지 바꿔야 하는지는 사진을 보고 담당자가 알려드려요.");
   }
   if (/샘플|견본/.test(text)) {
-    return say(c.service === "doors" ? "여러 색상과 무늬 샘플 중에서 고를 수 있어요. 담당자가 상담할 때 샘플을 함께 안내해 드려요." : "자재 샘플은 담당자가 상담할 때 함께 안내해 드려요.");
+    return say(c.service === "doors" ? "여러 색상 샘플이 있어요. 화면과 실제 색이 달라 보일 수 있어서 방문 때 실물 샘플을 보고 고르시면 돼요." : "자재 샘플은 담당자가 상담할 때 함께 안내해 드려요.");
   }
   if (/(?:집|자리|현장)에?(?:있어야|계셔야|없어도|안계셔도)|부재중|집(?:을)?비워|없을때/.test(text)) {
     return say("방문 때 집에 계셔야 하는지는 방문 날짜를 정할 때 담당자와 맞춰요.");
@@ -562,7 +562,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // "주말에 상부장이 떨어졌어요"처럼 사정을 말한 문장은 방문 날짜 질문으로 보지 않음
   if (/언제|일정|예약|가능한날|방문시간|몇시|시간대|빨리|급해/.test(text) || (/오전|오후|주말|토요일|일요일|공휴일|저녁|오늘|내일|평일/.test(text) && visit)) {
     if (c.submitted) return say("방문 날짜는 담당자가 연락드릴 때 함께 정해요.");
-    return say("담당자가 가장 빠른 방문 날짜를 알려드려요. 원하는 날이 있으면 편하게 적어 주세요.");
+    if (/빨리|급해|급한|오늘|내일|당장/.test(text)) return say("담당자가 가장 빠른 방문 날짜를 알려드려요. 원하는 날이 있으면 편하게 적어 주세요.");
+    return say("원하는 날을 편하게 적어 주세요. 방문 날짜는 담당자가 연락드릴 때 함께 정해요.");
   }
   if (/방문(?:가능|되|돼|해주|오시|와주)|오시나|와주시나|와주세요|올수있|오실수/.test(text) && !area) {
     return say("네, 서울·인천·경기는 어디든 찾아가요. 방문 날짜는 담당자가 알려드려요.");
@@ -576,7 +577,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say(`📷 ${(guide ?? OTHER_GUIDE).photos}\n${HOW_TO_SEND_ANY}`);
   }
   if (/색상|색감|색차이|색깔|무슨색|색(?:을|은)?고[르를]|컬러|원목느낌|무늬/.test(text)) {
-    if (c.service === "doors") return say("여러 색상과 무늬 샘플 중에서 고를 수 있어요. 담당자가 상담할 때 샘플을 함께 안내해 드려요.");
+    if (c.service === "doors") return say("여러 색상 샘플이 있어요. 화면과 실제 색이 달라 보일 수 있어서 방문 때 실물 샘플을 보고 고르시면 돼요.");
     return say("부분 교체는 색 차이가 날 수 있어요. 기존 색과 광택에 가장 가까운 자재를 찾아 비교해 드려요.");
   }
   // "의자 4개요"처럼 수량만 알려 주면 받아 둠 (고객이 쓴 말은 접수 메모에 남음) — AI가 "가능해요"로 확답하지 않게 정해진 답으로
