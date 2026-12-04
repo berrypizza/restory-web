@@ -233,8 +233,16 @@ function skippedGuide(c: Conversation) {
 }
 
 /** 정해진 답이 없을 때 — 묻는 말이면 담당자가 답한다고, 사정을 적은 말이면 전해 둔다고 함 (고객이 쓴 말은 접수 메모에 남음) */
+/** 묻는 말인지 — "냄새가 나요", "삐딱하게 붙어 있어요"처럼 증상을 말한 문장은 묻는 말로 보지 않음 */
+export function isQuestion(utterance: string) {
+  const t = utterance.replace(/\s+/g, "");
+  if (/[?？]/.test(t)) return true;
+  if (/(?:냄새|소리|금|물|곰팡이|녹|자국|티|흠집|기스|얼룩|구멍|틈|열|김)(?:가|이|도)?나요[.!~]*$/.test(t) || /[어아여]있어요[.!~]*$/.test(t)) return false;
+  return /나요|까요|되요|돼요|되나|가능|어떻|어떡|뭐|왜|얼마|언제|어디|있어요|있나/.test(t);
+}
+
 export function fallback(c?: Conversation, utterance = ""): Reply {
-  const asking = !utterance || /[?？]|나요|까요|되요|돼요|되나|가능|어떻|어떡|뭐|왜|얼마|언제|어디|있어요|있나/.test(utterance);
+  const asking = !utterance || isQuestion(utterance);
   if (c?.submitted && !asking) return { lead: AFTER_FILED_NOTE, handoff: true };
   // 고치는 일을 물을 때만 "사진을 보고" — "몇 분이 오세요?" 같은 질문은 사진과 상관없음
   const aboutRepair = /수리|교체|고치|고쳐|리폼|천갈이|보수|시공|작업|되나요|돼요|하나요|가능|도되|도돼/.test(utterance.replace(/\s+/g, ""));
@@ -406,12 +414,14 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // 품목을 아직 안 정했으면 흔한 말·오타·목록에 없는 가구까지 찾고, 정한 뒤에는 다른 품목을 분명히 말할 때만 바꿈
   // ("식탁도 되나요?"처럼 정한 뒤 묻는 말은 질문으로 답함)
   // 품목을 정한 뒤 다른 품목을 말하면 바꿈 — 단 "상부장도 되나요?"처럼 묻는 말은 질문으로 답함
-  const asking = /[?？]|나요|까요|되요|돼요|가능|도(?:되|돼|봐|해)/.test(text);
+  // text는 끝의 물음표를 지우므로 물음표는 원문에서 봄 ("…괜찮아요?")
+  const asking = /[?？]/.test(utterance) || /나요|까요|되요|돼요|가능|도(?:되|돼|봐|해)/.test(text);
   const instead = /말고|아니고|아니라|대신/.test(text);
   // "상부장 말고 하부장이요"는 뒤에 말한 품목으로
   const spokenPart = instead ? text.split(/말고|아니고|아니라|대신/).pop() ?? text : text;
   const spotted = asking ? null : findKnownItem(spokenPart)
-    ?? (instead ? (Object.entries(OWN_WORD) as [Item, RegExp][]).find(([, word]) => word.test(spokenPart))?.[0] ?? null : null);
+    // "상판이요"처럼 품목 이름만 말해도 그 품목으로
+    ?? (instead || /^[가-힣]{1,4}(?:이요|요|이에요|예요|입니다)$/.test(text) ? (Object.entries(OWN_WORD) as [Item, RegExp][]).find(([, word]) => word.test(spokenPart))?.[0] ?? null : null);
   // "상부장 문이 저절로 열려요"처럼 지금 품목 이름이 들어간 증상 말은 품목을 바꾸지 않음 ("상부장 말고 하부장이요"는 바꿈)
   const ownWord = c.service ? OWN_WORD[c.service] : undefined;
   const known = spotted && c.service && spotted !== c.service && ownWord?.test(text) && !instead && !/바꿔|바꿀/.test(text) ? null : spotted;
@@ -428,6 +438,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const alsoItems = !c.submitted && (found || (c.service && !asking)) ? [...new Set((found ? parts.slice(1) : parts).map(partName)
     .filter((name): name is string => typeof name === "string" && name !== (found ? found.label : c.otherLabel) && !(c.service && (itemName(c).includes(name) || OWN_WORD[c.service]?.test(name)))))] : [];
   const newService = Boolean(found && (found.item !== c.service || (found.label ?? null) !== c.otherLabel));
+  // "상부장 안에 그릇이 많은데 괜찮을까요"처럼 지금 품목 이름이 든 걱정·질문은 카드만 다시 띄우지 않고 답함
+  const repeatWithWorry = Boolean(found && !newService && /괜찮|어떻|어떡|해야|할까|인데|는데|된대|되나/.test(text));
   const labelBefore = c.otherLabel;
   if (found) {
     c.service = found.item;
@@ -469,6 +481,26 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
 
   // ── 중간 질문에는 한두 줄로 답하고 흐름은 그대로 ──
   const guide = c.service && c.service !== "other" ? services[c.service] : null;
+  // 처진 상부장에 그릇이 있다는 걱정 — 안전 안내 + 빼 둘지는 담당자가
+  if ((c.service === "upper" || /상부장|찬장/.test(text)) && /그릇|접시|식기|물건|짐/.test(text) && /괜찮|많|빼|넣어|둬|두어|놔/.test(text)) {
+    return say("처진 상부장은 사용을 멈추고, 장 아래를 피해 주세요. 그릇을 미리 빼 둘지는 담당자가 방문 날짜를 정할 때 알려드려요.");
+  }
+  // "소파가 커서 문으로 못 나가요" — 사이트 사실: 고객 댁으로 찾아감
+  if (/못나가|안나가|못옮|옮기기|옮길수없|가지고가야|가져가야|들고가야|운반|못빼|안빠져/.test(text) && !/사진/.test(text)) {
+    return say("괜찮아요. 리스토리는 고객님 댁으로 찾아가서 직접 보고 고쳐 드려요.");
+  }
+  // "부모님 댁인데 제가 같이 못 가요"
+  if (/(?:같이|함께|직접|제가|저는)(?:못|안)(?:가|있|와|간|봐)|가볼수가없|갈수가없/.test(text) && /댁|집|부모님|어머니|아버지|엄마|아빠|시댁|친정|할머니|할아버지/.test(text)) {
+    return say("괜찮아요. 상담은 이 채팅에서 하시면 되고, 방문 때 누가 계실지는 방문 날짜를 정할 때 담당자와 맞춰요.");
+  }
+  // 문짝 교체가 어떤 작업인지 — 서비스 이름(싱크대 문짝 교체)과 개요(문짝·서랍 앞판만 바꿈)에서만 말함
+  if ((c.service === "doors" || /문짝/.test(text)) && /필름|시트지|랩핑|도색|페인트/.test(text) && !/샘플|색상|얼마|비용/.test(text)) {
+    return say("싱크대 문짝 교체는 새 문짝으로 바꾸는 작업이에요. 필름이나 도색을 원하시면 담당자가 사진을 보고 함께 안내해 드려요.");
+  }
+  // 가죽 소품(지갑·가방·옷) — 리스토리는 가구를 고침
+  if (/지갑|가방|핸드백|재킷|자켓|점퍼|코트|구두|신발|벨트/.test(text) && (c.service === "leather" || /가죽/.test(text)) && !/옷장|신발장/.test(text)) {
+    return say("리스토리는 가구 가죽을 고쳐요. 지갑·가방 같은 소품도 되는지는 담당자가 사진을 보고 알려드려요.");
+  }
   // 번호를 어디에 쓰는지 — 3/3 카드의 동의 문구와 같은 사실만 말함
   if (/개인정보/.test(text) || (/광고|스팸|마케팅|홍보/.test(text) && /(?:문자|전화|연락|메시지|카톡|광고)(?:가|이|도)?(?:와|오|올|보내|받)/.test(text))) {
     return say("아니요, 번호는 상담 연락과 방문 일정 안내에만 써요.");
@@ -525,7 +557,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // "견적"이 들어가도 금액이 아니라 조건을 묻는 말 — 아래 비용 답보다 먼저
   if (/견적만|상담만|견적(?:받고|보고|만받고)(?:안|결정|생각)|견적(?:받으면|받고|보고)(?:꼭|무조건|반드시)|부담없이/.test(text)) return say("네, 견적을 보시고 진행할지 정하시면 돼요.");
   if (/다른(?:데|곳|업체)(?:서|에서)?.{0,6}견적|견적(?:을)?비교/.test(text)) return say("다른 곳 견적이 있으면 이 채팅에 보내 주세요. 담당자가 보고 리스토리 견적을 알려드려요.");
-  if (/견적(?:이|은|받는데|나오는데|받으려면)?(?:얼마나|언제|며칠)/.test(text) && !/유효|까지/.test(text)) return say(`사진과 번호를 남겨 주시면 담당자가 ${CONTACT_WITHIN} 연락드려 예상 비용을 알려드려요.`);
+  if ((/견적(?:이|은|받는데|나오는데|받으려면)?(?:얼마나|언제|며칠)/.test(text) || /견적(?:을|은|이)?(?:오늘|바로|당일|빨리)|(?:오늘|바로|당일)(?:안에|중에|중)?견적/.test(text)) && !/유효|까지/.test(text)) return say(`사진과 번호를 남겨 주시면 담당자가 ${CONTACT_WITHIN} 연락드려 예상 비용을 알려드려요.`);
   if (/대신|대리|(?:엄마|부모님|어머니|아버지|시댁|친정)(?:집|댁)/.test(text) && /상담|문의|신청|접수|해도/.test(text)) return say("네, 대신 상담하셔도 돼요.");
   if (/번호로?전화하면|전화(?:하면|받는|받아)?누가|누가받/.test(text)) return say(`${PHONE_NUMBER}로 전화하시면 리스토리 담당자가 받아요.`);
   if (!asking && /물이?(?:계속)?(?:새|샌|차|고여)|누수/.test(text)) return say("물 새는 곳도 함께 볼게요. 새는 곳이 보이게 사진을 찍어 주세요.");
@@ -662,9 +694,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (newService && changedFrom) return say(`품목을 ${itemName(c)}${ro(itemName(c))} 바꿀게요.`);
   if (newService && c.service === "other" && c.otherLabel) return say(`네, ${also(c.otherLabel)} 상담해 드려요 🙂`);
   if (newService) return say(skippedGuide(c) ?? (/[?？]|나요|까요|되요|돼요|주세요/.test(utterance) ? "네, 상담해 드려요 🙂" : undefined));
-  if (consumed || alsoItems.length) return say();
+  if ((consumed && !(repeatWithWorry && !place && !unavailable)) || alsoItems.length) return say();
 
   if (greetings.has(text) || !text) return {};
+  if (/^(?:잠깐|잠시|잠깐만|잠시만)(?:요|만요|기다려주세요|만기다려주세요)?$/.test(text)) return { lead: "네, 천천히 하세요 🙂", quiet: true };
   // "음.. 알겠어요", "아 네"처럼 앞에 붙은 감탄사와 점은 떼고 봄
   const bare = text.replace(/[.,~…·]+/g, "").replace(/^(?:음+|아+|어+|오+|그럼|네)(?=.)/, "");
   if (/^(?:감사(?:합니다|해요)?|고마워요|고맙습니다|네|넵|알겠습니다|알겠어요|알았어요|그렇군요|그렇구나|아하|ㅇㅋ|오케이|ok|okay|ㅋ+|ㅎ+)$/.test(bare)) {
