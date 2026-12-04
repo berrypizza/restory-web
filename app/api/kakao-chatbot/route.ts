@@ -302,10 +302,13 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
     model: "gpt-4.1-mini",
     instructions: known ? `${SYSTEM_PROMPT}\n현재 상담 정보: ${known}` : SYSTEM_PROMPT,
     input: utterance,
-    max_output_tokens: 240,
+    max_output_tokens: 300,
+    // 답과 함께 고객이 말한 화제를 짧게 받아 둠 — 답이 걸러지면 "문짝 사이즈는 담당자가…"처럼 화제를 짚어 답함
+    text: { format: { type: "json_schema", name: "lisa_reply", strict: true, schema: REPLY_SCHEMA } },
   }, { signal });
+  const { answer: raw, topic: about } = readReply(response.output_text);
   // 버튼은 카드 아래에 따로 뜨므로 "[사진 보내기]" 같은 글자 버튼과 인사말은 지움
-  const text = response.output_text
+  const text = raw
     .replace(/\[[^\]\n]{1,20}\]/g, "")
     .replace(/^안녕하세요[^\n.!?]*[.!?]?\s*/, "")
     .split("\n").map(line => line.trim())
@@ -313,10 +316,34 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
     .filter(line => line && !(line.length <= 14 && !/[.!?요다]$/.test(line)))
     .join("\n");
   // 정해 둔 사실 밖의 일을 단정하거나 "모름"이라고 쓰면 정해진 답으로 — 담당자가 알려드린다·상담해 드린다는 말, 되묻는 말, 안전 안내만 씀
-  if (!onlyDefers(text)) return fallback(c, utterance);
+  if (!onlyDefers(text)) return fallback(c, utterance, about);
   const answer = politeAnswer(text, c);
   // Never cut off a sentence or its qualification to fit a Kakao bubble.
-  return response.status === "completed" && answer && answer.length <= 220 ? { lead: answer } : fallback(c, utterance);
+  return response.status === "completed" && answer && answer.length <= 220 ? { lead: answer } : fallback(c, utterance, about);
+}
+
+const REPLY_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["answer", "topic"],
+  properties: {
+    answer: { type: "string", description: "고객에게 보낼 답. 위 규칙대로 한두 문장" },
+    topic: { type: "string", description: "고객이 묻거나 말한 것을 가리키는 2~12자 명사구. 조사·동사 없이 (예: 문짝 사이즈, 배수관 물 떨어짐, 경첩 소리)" },
+  },
+};
+
+/** AI 답(JSON)을 읽음 — 모양이 어긋나면 글 전체를 답으로 보고 화제는 비움 */
+function readReply(output: string): { answer: string; topic: string } {
+  try {
+    const data: unknown = JSON.parse(output);
+    if (data && typeof data === "object" && typeof (data as { answer?: unknown }).answer === "string") {
+      const { answer, topic } = data as { answer: string; topic?: unknown };
+      return { answer, topic: typeof topic === "string" ? topic : "" };
+    }
+  } catch {
+    // JSON이 아니면 아래에서 글 그대로 씀
+  }
+  return { answer: output, topic: "" };
 }
 
 export async function POST(request: Request) {
