@@ -301,7 +301,7 @@ const AFTER_FILED_NOTE = "접수 뒤에 더하실 말씀은 담당자 채팅에 
  * 취소·번호 변경·연락 시간을 물으면 접수를 아는 담당자에게 바로 이어 줌
  */
 function afterFiled(text: string, utterance: string, attached: boolean, filed: boolean, fresh: boolean): Reply | null {
-  const contactWhen = (/언제|몇시|아직|기다/.test(text) && /연락|전화|답장|답변|회신/.test(text) && !/하면|해도|드리면|걸면/.test(text))
+  const contactWhen = (/언제|몇시|몇분|얼마나|금방|아직|기다/.test(text) && /연락|전화|답장|답변|회신|답(?:이|은)?(?:와|오|주)/.test(text) && !/하면|해도|드리면|걸면/.test(text))
     || /(?:연락|전화|답장|회신)(?:이|은|가|는)?(?:안와|안오|없|못받)/.test(text);
   if (!filed && !fresh) return contactWhen ? { lead: `접수를 마치면 담당자가 ${CONTACT_WITHIN} 연락드려요.` } : null;
   if (filed && (attached || /사진.{0,4}(?:더|추가|보낼|보내|올릴|올려|첨부)|사진(?:을|도)?다시/.test(text))) {
@@ -485,6 +485,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   // "견적"이 들어가도 금액이 아니라 조건을 묻는 말 — 아래 비용 답보다 먼저
   if (/견적만|상담만|견적(?:받고|보고|만받고)(?:안|결정|생각)|부담없이/.test(text)) return say("네, 견적을 보시고 진행할지 정하시면 돼요.");
+  if (/유효기간|견적.{0,4}(?:언제까지|기한)/.test(text)) return say("견적 유효기간은 담당자가 견적과 함께 알려드려요.");
   if (/견적서|견적(?:을)?(?:문서|서류|메일|이메일|따로)/.test(text)) return say("견적서가 필요하시면 담당자에게 말씀해 주세요. 견적과 함께 안내해 드려요.");
   if (/실측|치수(?:를)?(?:재|측정)|와서(?:봐|보|재)|직접(?:와|봐|보)|방문해서(?:봐|보|재)/.test(text)) {
     return say("사진으로 먼저 예상 비용을 알려드려요. 직접 봐야 하는 부분은 담당자가 방문해서 확인해요.");
@@ -510,11 +511,17 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/(?:기존|떼어낸|뜯어낸|헌|원래|예전)(?:문짝|상판|자재|가구|것|거)?.{0,6}(?:가져가|수거|처리|버려|폐기)|폐기물/.test(text)) {
     return say("떼어 낸 자재 처리는 담당자가 견적과 함께 알려드려요.");
   }
+  // "기사님 몇 시에 오세요?"는 누가 오느냐가 아니라 언제 오느냐는 말
+  if (/몇시(?:에|쯤)?(?:오|와|방문|도착)|(?:오시는|방문|도착)시간/.test(text)) return say("방문 시간은 담당자가 연락드릴 때 함께 정해요.");
   if (/사장님|대표님|기사님|누가|직원/.test(text) && /오시|와주|방문|오나|와요|오세요/.test(text)) return say("리스토리 담당자가 직접 찾아가서 보고 고쳐 드려요.");
   if (/회사이름|업체이름|업체명|상호|회사명|무슨업체|어디업체/.test(text)) return say("리스토리 스튜디오예요. 찾아가서 가구를 고치고 리폼하는 곳이에요.");
+  // "작업 사진 찍어서 보내주시나요?"는 사례 링크가 아니라 내 작업 사진을 묻는 말
+  if (/(?:작업|시공|완성|전후|끝난|끝나고)사진/.test(text) && /찍어|보내주시나|보내주나|보내주실|남겨주시나/.test(text)) return say("작업 전후 사진이 필요하시면 담당자에게 말씀해 주세요.");
   if (!attached && /후기|리뷰|사례|포트폴리오|작업사진|시공사진|전후사진/.test(text)) {
     return say("작업 사례 사진은 홈페이지에서 볼 수 있어요.\nhttps://www.restorystudio.co.kr/cases");
   }
+  // "견적 받고 며칠 안에 작업해요?"는 걸리는 시간이 아니라 언제 하느냐는 말
+  if (/며칠(?:안에|뒤|후|내로|이내|있다가)|언제(?:쯤)?(?:작업|시공|공사)(?:해|하|가능|돼|되|들어)|얼마나기다/.test(text)) return say("작업 날짜는 담당자가 연락드릴 때 함께 정해요.");
   // "얼마나 걸려요"가 비용 질문으로 잡히지 않도록 시간 질문을 먼저 봄
   if (/소요시간|얼마나걸|몇시간|시간이얼마|작업시간|시공시간|며칠|오래걸|(?:작업|시공|공사)기간/.test(text)) {
     return say(`작업 시간은 수리 범위에 따라 달라요. 담당자가 ${c.noPhoto ? "확인하고" : "사진을 보고"} 방문 전에 알려드려요.`);
@@ -550,7 +557,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   if (/지역|출장|어디까지|와주|오시나|오나요|가능한가요/.test(text) && (area || /지역|출장|어디까지/.test(text))) {
     if (area?.kind === "metro") return say(`네, ${area.label}도 찾아가요.`);
-    if (area?.kind === "other") return say(`${area.label}은 거리와 작업 내용을 보고 방문 가능 여부를 안내해 드려요.`);
+    if (area?.kind === "other") return say(`${topic(area.label)} 거리와 작업 내용을 보고 방문 가능 여부를 안내해 드려요.`);
     return say("서울·인천·경기는 어디든 찾아가요. 그 외 지역도 거리와 작업 내용을 보고 안내해요.");
   }
   if (!unavailable && /사진|이미지/.test(text) && /어떤|어떻게|무슨|찍|몇장|보내는법|보내면|보내야/.test(text)) {

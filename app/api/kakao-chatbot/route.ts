@@ -5,6 +5,7 @@ import { services } from "@/lib/consultation-services";
 import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, rememberQuestion, saveConversation, type Conversation, type SkillRequest, type Step } from "./conversation";
 import { canFileIntake, readPhoneNumber, saveIntake } from "./intake";
 import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, itemName, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, stepView, type Choice, type Reply } from "./replies";
+import { onlyDefers } from "./screen";
 import { readPhotos } from "./vision";
 
 export const runtime = "nodejs";
@@ -32,7 +33,7 @@ const SYSTEM_PROMPT = `너는 ${COUNSELOR_LABEL}다. 카카오톡에서 가구 �
 전화 상담도 한다: 고객이 이 채팅에 번호를 남기면 담당자가 전화하고, 급하면 대표번호 1688-2957로 바로 걸 수 있다. "전화 상담은 어렵다"고 말하지 않는다. 번호를 남기면 담당자가 24시간 안에 연락한다.
 알고 있는 사실은 이것뿐이다: 상호는 리스토리 스튜디오, 사무실은 인천 서구, 서울·인천·경기 고객 댁으로 찾아가서 고친다, 안내 금액은 부가세 별도다.
 리스토리가 하는 일: 싱크대 문짝 교체, 상부장 처짐 수리, 하부장 밑판 교체, 상판 크랙 보수, 냉장고장 리폼, 소파 꺼짐 수리, 의자 천갈이, 가죽 수선, 그 밖의 가구 수리·리폼 상담. 이 목록에 없는 일은 한다/안 한다를 말하지 않는다.
-답이 위 사실이나 아래 '현재 상담 정보'에서 바로 나오지 않으면 다른 말 없이 '모름'이라고만 쓴다. 짐작, 일반 상식, "보통 ~해요", "~중에서 고를 수 있어요", "~하지 않아요"처럼 정해지지 않은 조건을 지어낸 답은 쓰지 않는다.
+답이 위 사실이나 아래 '현재 상담 정보'에서 바로 나오지 않으면, 무엇을 물었는지만 짚어 '○○는 담당자가 확인해서 알려드릴게요'처럼 한 문장으로 쓴다. 짐작, 일반 상식, "보통 ~해요", "~중에서 고를 수 있어요", "~하지 않아요"처럼 정해지지 않은 조건을 지어낸 답은 쓰지 않는다.
 이 밖의 사실(매장 방문, 주차, 결제 수단, 계약금, 할인, 작업 중 먼지·냄새·소음, 폐기물 처리, 작업 시간, 반려동물 등)은 지어내지 말고 담당자가 알려준다고만 한다. 질문 뜻이 분명하지 않으면 짐작해서 답하지 않는다.
 상부장이 떨어질 위험이 있으면 사용을 멈추고 장 아래를 피하도록 안내한다. 인사, 맺음말, 마크다운, 대괄호, 버튼 이름은 쓰지 않는다.`;
 
@@ -308,12 +309,8 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
     // 문장으로 끝나지 않는 짧은 줄("품목 고르기" 등)은 버튼 흉내라 뺌
     .filter(line => line && !(line.length <= 14 && !/[.!?요다]$/.test(line)))
     .join("\n");
-  // 사진을 보기 전에 "수리 가능합니다"처럼 확답하면 정해진 답으로 바꿈
-  if (/(?:수리|교체|작업|보수|천갈이|리폼|시공|복원)(?:도|는|은)?\s?(?:가능합니다|가능해요|할 수 있습니다|할 수 있어요)/.test(text)) return fallback(c, utterance);
-  // 정해 두지 않은 조건을 "괜찮아요·필요 없어요·바로 써도 돼요"처럼 확답하면 정해진 답으로 바꿈 (상담해 드린다는 말은 그대로 둠)
-  if (/^\s*모름/.test(text)) return fallback(c, utterance);
-  const claims = /가능해요|괜찮아요|필요(?:하지 않아요|없어요| 없어요)|않아도 돼요|해도 돼요|보여 드릴 수 있어요|바로 (?:사용|쓸)|하지 않아요|안 해요|제공하지|어려울 수 있어요|선택할 수 있어요|고를 수 있어요|중에서 선택|보통 /;
-  if (claims.test(text.replace(/상담(?:은|도)?\s?(?:가능해요|해 드려요)/g, ""))) return fallback(c, utterance);
+  // 정해 둔 사실 밖의 일을 단정하거나 "모름"이라고 쓰면 정해진 답으로 — 담당자가 알려드린다·상담해 드린다는 말, 되묻는 말, 안전 안내만 씀
+  if (!onlyDefers(text)) return fallback(c, utterance);
   const answer = politeAnswer(text, c);
   // Never cut off a sentence or its qualification to fit a Kakao bubble.
   return response.status === "completed" && answer && answer.length <= 220 ? { lead: answer } : fallback(c, utterance);
