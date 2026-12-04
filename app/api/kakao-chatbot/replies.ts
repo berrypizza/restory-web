@@ -98,7 +98,7 @@ const ITEM_HINTS: readonly [Item, RegExp][] = [
   ["leather", /가죽(?:수선|수리|보수|복원|염색)|가죽.*(?:벗겨|갈라|찢|해[졌지]|까[졌지]|일어나|들뜨)|^가죽(?:이요|요|예요)?$/],
 ];
 // 목록에 없는 가구 — 기타 가구로 받고 이름만 남김
-const FURNITURE = /(식탁의자|식탁|책상|테이블|침대|옷장|장롱|붙박이장|서랍장|신발장|수납장|화장대|책장|선반|거실장|tv장|티비장|협탁|의자|소파|현관문|중문|문짝)/;
+const FURNITURE = /(냉장고장|식탁의자|식탁|책상|테이블|침대|옷장|장롱|붙박이장|서랍장|신발장|수납장|화장대|책장|선반|거실장|tv장|티비장|협탁|의자|소파|현관문|중문|문짝)/;
 
 const plainText = (text: string) => text.replace(/씽크/g, "싱크").replace(/쇼파/g, "소파").replace(/금(?:이)?(?:갔|감|가)/g, "금이");
 /** 목록에 있는 품목만 (흔한 말·오타 포함) */
@@ -477,10 +477,20 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (!/사진|찍/.test(text) && /짐(?:을)?(?:빼|치워|정리|옮겨)|(?:비워|치워)(?:야|둬|놔|두어)/.test(text)) {
     return say("작업 전에 치워 둘 것은 방문 날짜를 정할 때 담당자가 알려드려요.");
   }
+  // "너 사람이야?" — AI라고 밝히고 사람 담당자에게 이어 줌
+  if (!/몇/.test(text) && /(?:사람|로봇|챗봇|봇|ai|기계|자동응답)(?:이야|이에요|예요|이세요|인가요|이니|맞아요|맞나요|맞죠|이지|야|임|이냐)/i.test(text)) {
+    return { ...say("저는 리스토리 AI 상담사 리사예요. 사진과 내용을 받아 두면 사람 담당자가 이어서 연락드려요."), handoff: true };
+  }
+  if (/이시간|밤|새벽|늦게|주말|휴일|일요일/.test(text) && /답장|답변|답이|답해|답을|대답/.test(text)) {
+    return say(`네, 리사는 언제든 바로 답해요. 담당자는 접수를 마치면 ${CONTACT_WITHIN} 연락드려요.`);
+  }
+  if (!c.submitted && !asking && /상의|생각해보|생각좀|고민해보|고민좀|알아보고|다시연락|연락드릴게|나중에(?:할게|연락|다시)/.test(text)) {
+    return say("네, 천천히 정하시고 편하실 때 이 채팅에 다시 말씀해 주세요 🙂");
+  }
   if (/몇시까지|몇시부터|운영시간|영업시간|저녁에도|밤에도|야간|늦게도|새벽/.test(text)) {
     return say("상담은 이 채팅에 언제든 남기실 수 있어요. 작업 시간대는 방문 날짜를 정할 때 담당자와 맞춰요.");
   }
-  if (asking && /바로(?:쓸|사용|써도)|언제부터(?:쓸|사용|써)|사용(?:해도|가능한|할수있)|굳(?:는|어|을)|건조|마르(?:는|면)/.test(text)) {
+  if ((asking || /수있어요|수있나/.test(text)) && /바로(?:쓸|사용|써도)|언제부터(?:쓸|사용|써|앉)|앉(?:을수|아도|으면)|사용(?:해도|가능한|할수있)|굳(?:는|어|을)|건조|마르(?:는|면)/.test(text)) {
     return say("작업 뒤 바로 쓸 수 있는지는 작업 내용에 따라 달라요. 담당자가 작업 전에 알려드려요.");
   }
   // "견적"이 들어가도 금액이 아니라 조건을 묻는 말 — 아래 비용 답보다 먼저
@@ -521,7 +531,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say("작업 사례 사진은 홈페이지에서 볼 수 있어요.\nhttps://www.restorystudio.co.kr/cases");
   }
   // "견적 받고 며칠 안에 작업해요?"는 걸리는 시간이 아니라 언제 하느냐는 말
-  if (/며칠(?:안에|뒤|후|내로|이내|있다가)|언제(?:쯤)?(?:작업|시공|공사)(?:해|하|가능|돼|되|들어)|얼마나기다/.test(text)) return say("작업 날짜는 담당자가 연락드릴 때 함께 정해요.");
+  if (!/앉|쓸수|써도|사용/.test(text) && /며칠(?:안에|뒤|후|내로|이내|있다가)|언제(?:쯤)?(?:작업|시공|공사)(?:해|하|가능|돼|되|들어)|얼마나기다/.test(text)) return say("작업 날짜는 담당자가 연락드릴 때 함께 정해요.");
   // "얼마나 걸려요"가 비용 질문으로 잡히지 않도록 시간 질문을 먼저 봄
   if (/소요시간|얼마나걸|몇시간|시간이얼마|작업시간|시공시간|며칠|오래걸|(?:작업|시공|공사)기간/.test(text)) {
     return say(`작업 시간은 수리 범위에 따라 달라요. 담당자가 ${c.noPhoto ? "확인하고" : "사진을 보고"} 방문 전에 알려드려요.`);
@@ -531,6 +541,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     if (guide && c.service && c.service !== "other") {
       const answer = PRICE_ANSWER[c.service] ?? guide.cost;
       // 숫자로 말할 수 없는 품목은 "달라요"로 끝내지 않고 누가 금액을 알려 주는지까지 말함 (답에 이미 있으면 되풀이하지 않음)
+      const swap = ({ counter: "상판", upper: "상부장" } as Partial<Record<Item, string>>)[c.service];
+      if (swap && /교체|새로|바꾸|바꿀/.test(text)) return say(`${swap}을 새로 바꾸는 비용은 담당자가 ${c.noPhoto ? "확인하고" : "사진을 보고"} 알려드려요.\n💰 ${answer}`);
       const next = /\d|(?:비용|금액)을 안내/.test(answer) ? "" : ` 담당자가 ${c.noPhoto ? "내용을 확인하고" : "사진을 보고"} 금액을 알려드려요.`;
       return say(`💰 ${answer}${next}`);
     }
