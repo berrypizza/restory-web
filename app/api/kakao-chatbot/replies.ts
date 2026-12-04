@@ -1,8 +1,10 @@
 import { findService, services } from "@/lib/consultation-services";
-import { MAX_INTAKE_PHOTOS } from "@/lib/intake-photos";
 import { randomUUID } from "node:crypto";
 import { findArea, isItem, newConversation, type Conversation, type Item, type SkillRequest, type Step } from "./conversation";
 import { looksLikePhoneAttempt, readCustomerName, readPhoneNumber } from "./intake";
+
+/** 오픈빌더 '사진 보내기' 블록이 고객에게 보여 주는 한 번에 보낼 장수 (그 블록 문구를 바꾸면 같이 바꿈) */
+const PHOTOS_PER_SEND = 5;
 
 /*
  * 카카오톡 상담 흐름 — 한 번에 하나만 묻고, 모든 답은 버튼으로 고를 수 있게.
@@ -565,10 +567,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
 
   // ── 중간 질문에는 한두 줄로 답하고 흐름은 그대로 ──
   const guide = c.service && c.service !== "other" ? services[c.service] : null;
-  // 접수에 붙는 사진은 MAX_INTAKE_PHOTOS장까지 (웹 접수 폼과 같음)
-  if (!attached && /사진/.test(text) && /몇장까지|몇개까지|최대|제한|몇장보내|몇장올려|몇장까지/.test(text)) return say(`사진은 ${MAX_INTAKE_PHOTOS}장까지 받아요. 앨범에서 한 번에 골라 보내셔도 돼요.`);
+  // 장수는 오픈빌더 '사진 보내기' 블록 안내("한 번에 여러 장(최대 5장)")와 같게 말함 — 접수에는 MAX_INTAKE_PHOTOS장까지 붙음
+  if (!attached && /사진/.test(text) && /몇장까지|몇개까지|최대|제한|몇장보내|몇장올려|몇장까지/.test(text)) return say(`사진은 한 번에 ${PHOTOS_PER_SEND}장까지 골라 보내실 수 있어요. 두세 장이면 충분해요.`);
   if (!attached && /사진/.test(text) && /여러장|여러개|많이|더보내|추가로/.test(text) && /돼|되|가능|괜찮/.test(text)) {
-    return say(`네, ${MAX_INTAKE_PHOTOS}장까지 보내셔도 돼요. 앨범에서 한 번에 골라도 돼요.`);
+    return say(`네, 한 번에 ${PHOTOS_PER_SEND}장까지 골라 보내셔도 돼요.`);
   }
   if ((/소개(?:로|받아|받고|해줘서|해주셔서|받았)|추천(?:받아|받았|받고|으로|해줘서|해주셔서|해주셨|하더라|해서)/.test(text) || /(?:친구|지인|아는분|이웃|동생|언니|누나|형|엄마|어머니|동료)(?:가|이|분이|께서|한테|에게)?.{0,10}(?:괜찮다|좋다|잘한다|잘해|추천|소개)/.test(text)) && !/[?？]/.test(utterance)) {
     return say(/추천/.test(text) && !/소개/.test(text) ? "추천받고 찾아 주셔서 감사해요 🙂" : "소개로 찾아 주셔서 감사해요 🙂");
@@ -637,7 +639,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/계약금|예약금|선금|선결제|선입금|착수금/.test(text)) return say("계약금 같은 결제 조건은 담당자가 견적과 함께 알려드려요.");
   if (/결제|카드(?:로|도|되|돼|가능|사용|결제)|현금영수증|계좌|이체|할부|세금계산서|영수증/.test(text)) return say("결제 방법과 영수증은 담당자가 견적과 함께 알려드려요.");
   if (/할인|이벤트|쿠폰|프로모션|혜택|사은품|적립|협상|네고|에누리|깎/.test(text)) return say("할인이나 금액 조정은 담당자가 견적과 함께 알려드려요.");
-  if (/주차/.test(text)) return say("주차 등록이 필요한 곳이면 방문 날짜를 정할 때 담당자에게 알려 주세요.");
+  if (/주차|출입(?:등록|증|신고|카드|명단)|(?:방문|차량)등록|경비실/.test(text)) return say("주차나 출입 등록이 필요한 곳이면 방문 날짜를 정할 때 담당자에게 알려 주세요.");
   if (/관리실|관리사무소|이웃(?:동의|에게|한테|들)|동의서|입주민/.test(text)) {
     return say("관리실 신고나 이웃 동의가 필요한지는 아파트마다 달라요. 관리실에 한 번 확인해 보시면 정확해요.");
   }
@@ -679,7 +681,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // "견적"이 들어가도 금액이 아니라 조건을 묻는 말 — 아래 비용 답보다 먼저
   // "생각보다 안 비싸네요", "저렴하네요" — "생각보다 비싸네요"는 위의 부담 답으로 가야 함
   if (!asking && /(?:안|별로안)비싸(?:네|군|다|요|지|구)|비싸지않|(?:저렴|(?<!비)싸)(?:네|군|다|하네|해요|하다|하군)|가격(?:이)?괜찮|합리적이/.test(text) && !/안싸|안저렴/.test(text)) return say("다행이에요 🙂 최종 금액은 담당자가 사진을 보고 알려드려요.");
-  if (/견적만|상담만|견적(?:받고|보고|만받고)(?:안|결정|생각)|견적(?:을)?(?:먼저)?(?:받아보|받아|보)고(?:결정|생각|정할|진행|할지)|견적(?:받으면|받고|보고)(?:꼭|무조건|반드시|바로)|계약(?:을)?(?:바로|꼭|무조건|반드시)?(?:해야|하는거|안해도|안하면)|(?:비싸면|부담되면|마음에안들면|맘에안들면|안맞으면)(?:어떡|어떻게|안해도|취소|안할)|부담없이/.test(text)) return say("네, 견적을 보시고 진행할지 정하시면 돼요.");
+  if (/견적만|상담만|견적(?:받고|보고|만받고|받아보고|받은|본)(?:나서|난뒤에?|난후에?|뒤에?|후에?|서)?(?:안|결정|생각|정할|정해|진행|할지)|견적(?:을)?(?:먼저)?(?:받아보|받아|보)고(?:결정|생각|정할|진행|할지)|견적(?:받으면|받고|보고)(?:꼭|무조건|반드시|바로)|계약(?:을)?(?:바로|꼭|무조건|반드시)?(?:해야|하는거|안해도|안하면)|(?:비싸면|부담되면|마음에안들면|맘에안들면|안맞으면)(?:어떡|어떻게|안해도|취소|안할)|부담없이/.test(text)) return say("네, 견적을 보시고 진행할지 정하시면 돼요.");
   if (/다른(?:데|곳|업체)(?:서|에서)?.{0,6}견적|견적(?:을)?비교|다른(?:데|곳|업체)(?:는|은|에서는|서는|보다|랑|이랑|하고)?.{0,8}(?:\d+만|원|싸|싼|비싸|비싼|저렴|라던데|라고|하던데)/.test(text)) return say("다른 곳 견적이 있으면 이 채팅에 보내 주세요. 담당자가 보고 리스토리 견적을 알려드려요.");
   if ((/견적(?:이|은|받는데|나오는데|받으려면)?(?:얼마나|언제|며칠)/.test(text) || /견적(?:을|은|이)?(?:오늘|바로|당일|빨리)|(?:오늘|바로|당일)(?:안에|중에|중)?견적/.test(text)) && !/유효|까지/.test(text)) return say(`사진과 번호를 남겨 주시면 담당자가 ${CONTACT_WITHIN} 연락드려 예상 비용을 알려드려요.`);
   // "엄마 대신 상담해도 돼요?" — "천 대신 인조가죽으로 해도 돼요?"는 사람 대신이 아님
@@ -719,7 +721,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // "싱크대에서 냄새가 나요"처럼 증상을 말한 문장은 빼고, 작업 중 먼지·냄새를 묻는 말에만
   // "가죽 냄새가 너무 심해요"는 가구 상태를 말한 것 — '심해·많이'는 작업 이야기와 함께일 때만
   const aboutWork = /작업|공사|시공|수리|교체|천갈이|할때|하면|동안/.test(text);
-  const askedDuringWork = /[?？]/.test(utterance) || /나나요|날까요|걱정|작업(?:할때|중|하면)/.test(text) || (aboutWork && /많이|심한|심해|괜찮|생기/.test(text));
+  const askedDuringWork = /[?？]/.test(utterance) || /나나요|날까요|걱정|작업(?:할때|중|하면)|나면(?:안|곤란|힘들)|안났으면|안나게|없었으면/.test(text) || (aboutWork && /많이|심한|심해|괜찮|생기/.test(text));
   // "밑판 바꾸면 냄새도 없어지나요?"는 작업 중 냄새가 아니라 고친 뒤 결과를 묻는 말
   if (askedDuringWork && !/에서|없어지|없어져|없어질|사라지|사라져|없앨|제거|빠지|빠져/.test(text) && /먼지(?!역)|냄새|소음|시끄럽|가루/.test(text)) return say("먼지·냄새·소음은 작업 내용에 따라 달라요. 담당자가 방문 전에 알려드려요.");
   // "고양이가 긁은 자국도 복원되나요?"는 방문 안내가 아니라 고칠 수 있느냐는 말
@@ -842,6 +844,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // "오래 앉으면 허리가 아파요" — 몸을 살피겠다고 하지 않고 불편을 받아 줌
   if (!asking && /허리|엉덩이|무릎|골반|어깨|꼬리뼈/.test(text) && /아파|아프|불편|배기|결려|저려/.test(text)) return say(c.service === "sofa" || c.service === "chairs" || /소파|의자|쿠션|방석/.test(text) ? "많이 불편하셨겠어요. 꺼진 곳도 함께 볼게요." : "많이 불편하셨겠어요. 말씀하신 내용도 함께 볼게요.");
   if (!asking && /긁|스크래치|기스/.test(text)) return say("긁힌 곳도 함께 볼게요. 긁힌 부분이 잘 보이게 사진을 찍어 주세요.");
+  // "냄비 올렸다가 금 갔어요" — '지금 가요'의 '금 가'는 빼고
+  if (!asking && /(?<![지요현상입출세임자방조벌])금(?:이)?(?:갔|가서|가고|간곳|간데|간부분)|실금/.test(text)) return say("금 간 곳도 함께 볼게요. 금 간 부분이 잘 보이게 사진을 찍어 주세요.");
   if (!asking && /변색|변했|바랬|바래졌|누렇|누래|얼룩/.test(text)) return say("색이 변한 곳도 함께 볼게요. 변한 부분이 잘 보이게 사진을 찍어 주세요.");
   if (/색상|색감|색차이|색깔|무슨색|색(?:을|은)?고[르를]|컬러|원목느낌|무늬|색.{0,4}(?:고르|골라|선택)|색.{0,10}(?:맞추|맞출|맞춰|똑같|같게|비슷)/.test(text)) {
     if (c.service === "doors" && /맞추|맞출|맞춰|똑같|같게|비슷/.test(text)) return say("지금 색과 같은 색이 있는지는 담당자가 사진을 보고 알려드려요. 방문 때 실물 샘플을 보고 고르시면 돼요.");
