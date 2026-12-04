@@ -273,6 +273,15 @@ function cleanTopic(about: string, utterance = "") {
   return /가능(?!\s?여부)|불가|무료|할인|보증|있음|없음|안됨|필요/.test(t) ? "" : t;
 }
 
+/** 보증 안내 — 고른 품목에 맞는 것만 ("싱크대 문짝"을 고른 고객에게 상부장 보증을 말하지 않음) */
+function warrantyLine(c: Conversation, rest: string) {
+  const known = c.service === "doors" ? "PET 문짝은 물에 불어 부푸는 문제를 3년 보증해요."
+    : c.service === "upper" ? "상부장 처짐 수리는 3년 보증해요."
+    : c.service ? "" : "상부장 처짐 수리는 3년, PET 문짝은 물에 불어 부푸는 문제를 3년 보증해요.";
+  if (!known) return rest ? "이 작업의 보증 내용은 담당자가 견적과 함께 안내해 드려요." : "";
+  return rest ? `${known} ${rest}` : `${known} `;
+}
+
 export function fallback(c?: Conversation, utterance = "", about = ""): Reply {
   const asking = !utterance || isQuestion(utterance);
   const named = cleanTopic(about, utterance);
@@ -586,7 +595,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say("아니요, 번호는 상담 연락과 방문 일정 안내에만 써요.");
   }
   // 상부장이 떨어질 것 같다는 말에는 안전 안내부터 (SYSTEM_PROMPT의 안전 문장과 같음)
-  if ((c.service === "upper" || /상부장|찬장/.test(text)) && !asking && /떨어졌|떨어져버|무너졌|내려앉았|빠져버렸/.test(text)) {
+  // "안쪽 선반이 내려앉았어요", "상부장 문짝이 떨어졌어요"는 장이 떨어진 게 아님
+  if ((c.service === "upper" || /상부장|찬장/.test(text)) && !asking && /떨어졌|떨어져버|무너졌|내려앉았|빠져버렸/.test(text) && !/선반|문짝|문이|손잡이|경첩|받침|칸|서랍|조명/.test(text)) {
     return say("많이 놀라셨겠어요. 떨어진 상부장도 함께 볼게요. 남은 상부장은 사용을 멈추고, 장 아래를 피해 주세요.");
   }
   if ((c.service === "upper" || /상부장|찬장/.test(text)) && (/떨어질|떨어지려|무너질|쏟아질|내려앉을|빠질것|덜렁|흔들거|헐거|기울/.test(text) || /벽(?:에서|이랑|과|사이)?.{0,6}(?:벌어|틈|들떠|떠있|떨어져)/.test(text))) {
@@ -696,7 +706,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (!/앉|쓸수|써도|사용/.test(text) && /며칠(?:안에|뒤|후|내로|이내|있다가)|언제(?:쯤)?(?:작업|시공|공사)(?:해|하|가능|돼|되|들어)|얼마나기다/.test(text)) return say("작업 날짜는 담당자가 연락드릴 때 함께 정해요.");
   // "얼마나 오래가요?"는 비용·시간 질문이 아니라 보증 이야기로
   if (!/걸려|걸리|기다/.test(text) && /(?:얼마나|몇년)(?:오래)?(?:가요|가나요|쓸|써|사용|버티)|수명|내구성|오래(?:가|쓸|써|버티|사용)/.test(text)) {
-    return say("상부장 처짐 수리는 3년, PET 문짝은 물에 불어 부푸는 문제를 3년 보증해요. 얼마나 오래 쓰실 수 있는지는 담당자가 자재와 함께 안내해 드려요.");
+    return say(`${warrantyLine(c, "")}얼마나 오래 쓰실 수 있는지는 담당자가 자재와 함께 안내해 드려요.`);
   }
   // "얼마나 걸려요"가 비용 질문으로 잡히지 않도록 시간 질문을 먼저 봄
   if (/소요시간|얼마나걸|몇시간|시간이얼마|작업시간|시공시간|며칠|오래걸|(?:작업|시공|공사)기간|하루(?:에|만에|안에|만)?(?:끝|다되|다돼|완료)|당일(?:에)?(?:끝|완료)|금방끝/.test(text)) {
@@ -810,7 +820,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   // 보증 내용은 오픈빌더 '제품 보증기간' 블록에 사장님이 적어 둔 것과 같게
   if (/(?:^|[^a-z])a\/?s(?:$|[^a-z])|애프터|보증|무상수리|사후관리|(?<!직접|같이|그냥|우리가|제가|내가)하자(?!는데|고|길래|면서|해서|니까|던데)|문제가?생기면|고장나면|다시(?:안)?(?:고장|처지|처져|떨어|꺼지|꺼져)|또(?:처지|처져|꺼지|꺼져|떨어)/.test(text)) {
-    return say("상부장 처짐 수리는 3년, PET 문짝은 물에 불어 부푸는 문제를 3년 보증해요. 다른 작업은 담당자가 견적과 함께 안내해 드려요.");
+    return say(warrantyLine(c, "다른 작업은 담당자가 견적과 함께 안내해 드려요."));
   }
   if (/주소|전화번호|연락처/.test(text)) {
     const late = c.submitted || nextStep(c) === "confirm" || nextStep(c) === "phone";

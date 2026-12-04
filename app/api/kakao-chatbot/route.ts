@@ -19,6 +19,8 @@ const INTAKE_FAILED_TEXT = "접수 중 문제가 생겼어요. 카톡으로 바�
 const AI_RESPONSE_TIMEOUT_MS = 3000;
 /** 요청을 받은 뒤 답을 보낼 때까지 쓸 수 있는 시간 (카카오 제한 5초에서 오가는 시간을 뺌) */
 const REPLY_BUDGET_MS = 4300;
+/** 답하기 전에 상태 저장을 기다리는 최대 시간 */
+const SAVE_WAIT_MS = 1200;
 // 인사 카드 사진은 2:1 배너 — 1:1 사진이면 카카오가 버튼을 가로 2개(각 8자)로 줄여 "📷 사진부터…"처럼 잘림
 const COUNSELOR_PHOTO = {
   imageUrl: new URL("/images/ritori-counselor-wide.jpg", SITE_URL).href,
@@ -44,8 +46,16 @@ type Output = Record<string, unknown>;
 /** 접수함에 올린 내용이 바뀌었는지 보는 값 */
 const draftKey = (c: Conversation) => JSON.stringify([c.service, c.otherLabel, c.areaLabel, c.photos, c.noPhoto, c.note, c.questions]);
 
-function respond(reply: Reply, c: Conversation, userId: string | null, firstTurn: boolean) {
-  return NextResponse.json(skillResponse(reply, c, firstTurn, () => store(userId, c)));
+/**
+ * 답하기 전에 상태 저장을 잠깐 기다림 — 고객의 다음 말이 다른 서버로 가도 이어지게 (카카오 5초 안에서만).
+ * started를 넘기지 않으면 기다리지 않음 (이미 오래 걸린 접수 저장 뒤 등)
+ */
+async function respond(reply: Reply, c: Conversation, userId: string | null, firstTurn: boolean, started?: number) {
+  const saving: Promise<void>[] = [];
+  const payload = skillResponse(reply, c, firstTurn, () => { saving.push(store(userId, c)); });
+  const wait = started === undefined ? 0 : Math.min(SAVE_WAIT_MS, REPLY_BUDGET_MS - (Date.now() - started));
+  if (saving.length && wait > 0) await Promise.race([Promise.all(saving), new Promise(resolve => setTimeout(resolve, wait))]);
+  return NextResponse.json(payload);
 }
 
 /** 단계별 한 줄 안내 — 품목·사진·지역·번호 단계에서 다른 질문에 답한 뒤 붙임 */
@@ -113,10 +123,11 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
   return body(outputs, quickReplies, [lead, view.title, view.text].filter(Boolean).join("\n\n"));
 }
 
-function store(userId: string | null, c: Conversation) {
+function store(userId: string | null, c: Conversation): Promise<void> {
   saveConversation(userId, c);
-  const snapshot = { ...c };
-  after(() => persistConversation(userId, snapshot));
+  const saving = persistConversation(userId, { ...c });
+  after(() => saving);
+  return saving;
 }
 
 /*
@@ -399,17 +410,17 @@ export async function POST(request: Request) {
       return answerWithPhotoRead(callbackUrl, photoUrls, direct.lead ?? "사진 잘 받았어요 👍", c, userId, firstTurn, apiKey);
     }
     updateDraft();
-    if (direct) return respond(direct, c, userId, firstTurn);
-    if (!apiKey) return respond(fallback(c, utterance), c, userId, firstTurn);
+    if (direct) return respond(direct, c, userId, firstTurn, started);
+    if (!apiKey) return respond(fallback(c, utterance), c, userId, firstTurn, started);
 
     // 카카오는 5초 안에 답을 받아야 함 — 상태를 불러오느라 쓴 시간을 빼고 AI에 남은 시간만 줌
     const signal = AbortSignal.timeout(Math.max(1200, Math.min(AI_RESPONSE_TIMEOUT_MS, REPLY_BUDGET_MS - (Date.now() - started))));
     const deadline = new Promise<never>((_, reject) => {
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
     });
-    return respond(await Promise.race([askAI(utterance, c, apiKey, signal), deadline]), c, userId, firstTurn);
+    return respond(await Promise.race([askAI(utterance, c, apiKey, signal), deadline]), c, userId, firstTurn, started);
   } catch (error) {
     console.error("KAKAO_CHATBOT_ERROR", { reason: error instanceof Error ? error.name : "UnknownError" });
-    return respond(fallback(c), c, userId, firstTurn);
+    return respond(fallback(c), c, userId, firstTurn, started);
   }
 }
