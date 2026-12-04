@@ -252,8 +252,10 @@ export function isQuestion(utterance: string) {
  */
 export function replyByKind(kind: string, c: Conversation, utterance: string): Reply | null {
   if (isQuestion(utterance)) return null;
-  if (kind === "agree") return { lead: "언제든 편하게 물어보세요 🙂" };
-  if (kind === "later") return c.submitted ? { lead: `네, 담당자가 ${CONTACT_WITHIN} 연락드릴게요 🙂`, quiet: true } : { lead: "네, 편하실 때 이 채팅에 다시 말 걸어 주세요 🙂", quiet: true };
+  const text = utterance.replace(/\s+/g, "");
+  // "아 됐어요 그냥"은 맞장구가 아니라 그만두는 말, "진행해 주세요"는 나중에가 아님
+  if (kind === "agree" && !/됐어|됐습니다|안할|필요없|그만|싫/.test(text)) return { lead: "언제든 편하게 물어보세요 🙂" };
+  if (kind === "later" && /나중|다음|이따|있다가|다녀와|갔다|와서|하고|보고|퇴근|생각|상의|물어|여쭤|연락드릴|올게|다시|주말|내일/.test(text)) return c.submitted ? { lead: `네, 담당자가 ${CONTACT_WITHIN} 연락드릴게요 🙂`, quiet: true } : { lead: "네, 편하실 때 이 채팅에 다시 말 걸어 주세요 🙂", quiet: true };
   if (kind === "returning") return { lead: "다시 찾아 주셔서 감사해요. 지난 상담이나 작업 이야기는 담당자와 바로 이어서 하실 수 있어요.", handoff: true };
   return null;
 }
@@ -389,7 +391,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const later = afterFiled(text, utterance, attached, c.submitted, fresh);
   if (later) return later;
   // "답장이 왜 이렇게 늦어요" — 사과하고 담당자에게 바로 이어 줌
-  if (/(?:답장|답변|답|응답|연락|회신)(?:이|은|가|는)?.{0,6}(?:늦어|늦네|느려|느리|안와|안오)/.test(text) && !/언제|몇시/.test(text)) {
+  if ((/(?:답장|답변|답|응답|연락|회신)(?:이|은|가|는)?.{0,6}(?:늦어|늦네|느려|느리|안와|안오)/.test(text) || /(?:답장|답변|응답|회신|연락)(?:이|은|가|는|도)?.{0,4}(?:없어|없네|없나|없음)|(?:보냈|기다렸|기다리|아직|왜).{0,10}답(?:이|은|도)?(?:없|안)/.test(text)) && !/언제|몇시/.test(text)) {
     return { lead: "기다리게 해서 죄송해요.", handoff: true };
   }
   // "그냥 다른 데 알아볼게요" — 붙잡지 않음
@@ -401,7 +403,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return { lead: c.submitted ? `창을 닫으셔도 돼요. 담당자가 ${CONTACT_WITHIN} 남겨 주신 번호로 연락드려요.` : "창을 닫으셔도 돼요. 번호까지 남겨 주시면 담당자가 연락드려요." };
   }
   // 그만두겠다는 말에는 붙잡지 않고 언제든 다시 이어갈 수 있다고만 함 (번호까지 남긴 뒤라면 취소는 담당자가 도움)
-  if (/^(?:그냥|일단|음|아|그럼|그러면|저는|전)?(?:안할래요|안할게요|안할께요|안해요|안할래|됐어요|됐습니다|그만|그만할게요|그만할래요|그만둘게요|취소|취소할게요|취소해주세요|(?:상담|접수|예약|신청)(?:은|을|도|좀)?취소(?:할게요|할께요|할래요|해주세요|해줘요|요|하고싶어요|하겠습니다)?|필요없어요|안해도돼요|다음에할게요|나중에할게요|나중에다시할게요|생각해볼게요|생각좀해볼게요|좀더생각해볼게요)$/.test(text)) {
+  if (/^(?:그냥|일단|음|아|아니|그럼|그러면|저는|전)?(?:안할래요|안할게요|안할께요|안해요|안할래|됐어요|됐습니다|그만|그만할게요|그만할래요|그만둘게요|취소|취소할게요|취소해주세요|(?:상담|접수|예약|신청)(?:은|을|도|좀)?취소(?:할게요|할께요|할래요|해주세요|해줘요|요|하고싶어요|하겠습니다)?|필요없어요|안해도돼요|다음에할게요|나중에할게요|나중에다시할게요|생각해볼게요|생각좀해볼게요|좀더생각해볼게요)(?:그냥|이제|요)?$/.test(text)) {
     if (c.submitted) return { lead: "접수 취소는 담당자가 바로 도와드려요.", handoff: true };
     return { lead: "알겠어요. 다시 필요하실 때 언제든 말 걸어 주세요 🙂", quiet: true };
   }
@@ -559,7 +561,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say("싱크대 문짝 교체는 새 문짝으로 바꾸는 작업이에요. 필름이나 도색을 원하시면 담당자가 사진을 보고 함께 안내해 드려요.");
   }
   // 가죽 소품(지갑·가방·옷) — 리스토리는 가구를 고침
-  if (/지갑|가방|핸드백|재킷|자켓|점퍼|코트|구두|신발|벨트/.test(text) && (c.service === "leather" || /가죽/.test(text)) && !/옷장|신발장/.test(text)) {
+  if (/지갑|가방|핸드백|재킷|자켓|점퍼|코트|구두|신발|벨트|차시트|카시트|자동차|차량|운전석/.test(text) && (c.service === "leather" || /가죽/.test(text)) && !/옷장|신발장/.test(text)) {
+    if (/차시트|카시트|자동차|차량|운전석/.test(text)) return say("리스토리는 가구 가죽을 고쳐요. 차 시트도 되는지는 담당자가 사진을 보고 알려드려요.");
     return say("리스토리는 가구 가죽을 고쳐요. 지갑·가방 같은 소품도 되는지는 담당자가 사진을 보고 알려드려요.");
   }
   // 번호를 어디에 쓰는지 — 3/3 카드의 동의 문구와 같은 사실만 말함
@@ -678,6 +681,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/소요시간|얼마나걸|몇시간|시간이얼마|작업시간|시공시간|며칠|오래걸|(?:작업|시공|공사)기간/.test(text)) {
     return say(`작업 시간은 수리 범위에 따라 달라요. 담당자가 ${c.noPhoto ? "확인하고" : "사진을 보고"} 방문 전에 알려드려요.`);
   }
+  // "견적 비용 따로 있나요?" — 사이트에 정해 둔 사실이 없으므로 단정하지 않음
+  if (/견적(?:비|비용|값|료)|견적(?:내는|받는)(?:데)?(?:비용|돈)|견적(?:도|은)?(?:돈|유료|무료)/.test(text)) {
+    return say("견적 비용이 따로 있는지는 담당자가 출장비와 함께 알려드려요.");
+  }
   if (/출장비|방문비/.test(text)) return say("출장비는 지역과 작업 내용을 보고 견적에 함께 안내해 드려요.");
   // "견적"만 들어간 말(예: 견적 받아보고 연락할게요)은 금액을 물은 게 아니면 비용 답을 하지 않음
   if (/가격|비용|얼마|금액|단가/.test(text) || (/견적/.test(text) && (asking || /^견적|견적(?:좀|을|이|은)?(?:알려|궁금|문의|요청|부탁|주세요|받고싶|받아보고싶|받아볼|받을수|내주|뽑아)/.test(text)))) {
@@ -693,7 +700,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say("품목마다 달라요. 어떤 가구인지 고르시면 바로 알려드릴게요.");
   }
   // "토요일 오후에 와 주세요"처럼 원하는 때를 말하면 받았다고 답함 (고객이 쓴 말은 접수 메모에 남음)
-  const when = /((?:오늘|내일|모레|이번\s?주|다음\s?주|주말|평일|[월화수목금토일]요일)(?:\s?(?:오전|오후|저녁|아침|낮|\d{1,2}시(?:\s?반)?))?|\d{1,2}월\s?\d{1,2}일|(?:오전|오후)(?:\s?\d{1,2}시(?:\s?반)?)?)/.exec(utterance)?.[1];
+  const when = /((?:오늘|내일|모레|이번\s?주|다음\s?주|주말|평일|[월화수목금토일]요일)(?:\s?[월화수목금토일]요일)?(?:\s?(?:오전|오후|저녁|아침|낮|\d{1,2}시(?:\s?반)?))?|\d{1,2}월\s?\d{1,2}일|(?:오전|오후)(?:\s?\d{1,2}시(?:\s?반)?)?)/.exec(utterance)?.[1];
   const visit = /방문|와(?:주|줄|도|요|서)|오(?:시|실|세요|셔|나요|면)|가능|시공|작업|일정|예약|괜찮|좋아요|좋겠|시간(?:이|은|만)?(?:돼|되|있|괜찮|비)/.test(text);
   const onlyWhen = when && text.replace(/(?:에|이요|요|이에요|예요|쯤|정도|으로|로)+$/, "") === when.replace(/\s/g, "");
   // "오늘 바로 와주실 수 있어요?"처럼 끝이 '요'여도 물음표나 '수 있어요'면 묻는 말
@@ -717,6 +724,21 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     if (area?.kind === "metro") return say(`네, ${area.label}도 찾아가요.`);
     if (area?.kind === "other") return say(`${topic(area.label)} 거리와 작업 내용을 보고 방문 가능 여부를 안내해 드려요.`);
     return say("서울·인천·경기는 어디든 찾아가요. 그 외 지역도 거리와 작업 내용을 보고 안내해요.");
+  }
+  // "상담 끝난 건가요?" — 지금 어디까지 왔는지 알려 줌
+  if (asking && /(?:상담|접수|신청)(?:이|은|는|가)?(?:다)?(?:끝난|끝났|끝이|완료|된건|됐나|된거|됐어|되었|들어갔)/.test(text)) {
+    return say(c.submitted ? `네, 접수됐어요. 담당자가 ${CONTACT_WITHIN} 연락드려요.` : "아직 접수 전이에요. 번호까지 남겨 주시면 접수를 마치고 담당자가 연락드려요.");
+  }
+  if (!asking && !c.submitted && /처음(?:이용|써|사용|해봐|이에요|이라|입니다|인데)|처음이(?:에요|라|용)/.test(text)) {
+    return say("반가워요 🙂 처음이셔도 어렵지 않아요. 사진, 지역, 번호만 차례로 남겨 주시면 돼요.");
+  }
+  // "좋아요 진행해 주세요", "그럼 부탁드릴게요"
+  if (/^(?:네|넵|네네|좋아요|좋습니다|그럼|그러면|그럼요)*(?:진행|시작)(?:해주세요|해주시면돼요|할게요|해요|부탁드려요|부탁해요|부탁드립니다|하겠습니다|해볼게요)$|^(?:네|넵|네네|좋아요|그럼|그러면)*(?:잘)?부탁(?:드려요|드립니다|드릴게요|해요|합니다)$/.test(text)) {
+    return say(c.submitted ? `네, 담당자가 ${CONTACT_WITHIN} 연락드릴게요 🙂` : "좋아요. 아래 순서대로 이어서 도와드릴게요.");
+  }
+  // "오늘 저녁에 연락 주실 수 있어요?" — 원하는 시간은 받아 두고, 연락 약속은 정해 둔 사실만
+  if (/(?:연락|전화)(?:을|좀)?(?:주실|줄수|주세요|주시면|해주실|해주세요|가능|받을수|주시나)/.test(text) && /오늘|내일|모레|저녁|오전|오후|아침|점심|주말|평일|\d{1,2}시/.test(text)) {
+    return say(c.submitted ? `원하시는 시간은 담당자에게 전해 둘게요. 담당자가 ${CONTACT_WITHIN} 연락드려요.` : `원하시는 시간은 담당자에게 전해 둘게요. 번호를 남겨 주시면 ${CONTACT_WITHIN} 연락드려요.`);
   }
   // "아까 상담했던 사람인데요" — 지난 대화는 담당자 채팅에서 이어 봄
   if (!asking && (/(?:아까|전에|예전에|저번에|어제|지난번에?)(?:도)?(?:상담|문의|채팅|연락)(?:했던|한|받은|드린|드렸던|했었던|했는데|했었는데)/.test(text)
@@ -745,7 +767,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say(`네, ${/\d/.test(count[1]) ? count[1] + unit : `${count[1]} ${unit}`} 모두 함께 봐 드릴게요. 수량은 담당자에게 전해 둘게요.`);
   }
   // 전화 상담도 함 — 번호를 남기면 담당자가 전화하고, 급하면 대표번호로 바로 걸 수 있음
-  if (/(?:전화번호|대표번호|연락처|번호)(?:가|는|좀|를)?(?:뭐|어떻게|알려|알수|어디)/.test(text) && !/^(?:제|내|저의)/.test(text)) {
+  if (/(?:전화번호|대표번호|연락처|번호|직통)(?:가|는|좀|를)?(?:뭐|어떻게|알려|알수|어디|있)/.test(text) && !/^(?:제|내|저의)/.test(text)) {
     return say(`리스토리 대표번호는 ${PHONE_NUMBER}이에요. 바로 전화하셔도 돼요.`);
   }
   if (/전화(?:로)?(?:주세요|주실|줘|해주|부탁|상담|통화|받고|주시|드려도|요청)|통화(?:가능|하고|원해|해주|할수)|콜백/.test(text)) {
@@ -767,6 +789,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (attached || (reportedPhoto && consumed)) {
     if (c.submitted) return { lead: "사진 받았어요. 접수 뒤에 보내신 사진은 담당자와 채팅할 때 함께 보내 주시면 바로 볼 수 있어요." };
     if (!c.service) return say("사진 받았어요 👍");
+    // 고객이 "사진 보냈어요"라고만 하고 사진이 오지 않았으면 받았다고 단정하지 않음
+    if (!attached) return say("보내 주신 사진은 담당자가 확인할게요.");
     if (before === "photo") return say(`사진 ${c.photos}장 받았어요. 더 있으면 이어서 보내 주세요.`);
     return say(c.photos > attachedCount ? `추가 사진도 받았어요 (모두 ${c.photos}장).` : `사진 ${c.photos}장 받았어요.`);
   }

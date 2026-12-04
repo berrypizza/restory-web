@@ -151,16 +151,26 @@ export function saveConversation(userId: string | null, context: Conversation) {
   }
 }
 
-/** 응답을 보낸 뒤 DB에 저장 (응답 속도에 영향 없음) */
+/**
+ * 응답을 보낸 뒤 DB에 저장 (응답 속도에 영향 없음).
+ * 새로 뜬 서버의 첫 연결은 느릴 수 있어 넉넉히 기다리고, 실패하면 한 번 더 저장함 — 못 남기면 다음 말에서 처음 인사가 다시 나감
+ */
 export async function persistConversation(userId: string | null, context: Conversation) {
   const db = userId ? database() : null;
   if (!db || !userId) return;
-  try {
-    await db.rpc("save_kakao_chat_session", { p_key: sessionKey(userId), p_state: context })
-      .abortSignal(AbortSignal.timeout(2000));
-  } catch {
-    // 저장 실패는 다음 메시지에서 버튼 상태·메모리로 이어감
+  for (let attempt = 0; attempt < 2; attempt++) {
+    // 다시 저장하기 전에 이 서버가 더 새 상태를 받았으면 옛 상태로 덮지 않음
+    const newer = sessions.get(userId);
+    if (attempt > 0 && newer && newer.updatedAt > context.updatedAt) return;
+    try {
+      const { error } = await db.rpc("save_kakao_chat_session", { p_key: sessionKey(userId), p_state: context })
+        .abortSignal(AbortSignal.timeout(4000));
+      if (!error) return;
+    } catch {
+      // 아래에서 한 번 더
+    }
   }
+  console.warn("KAKAO_CHATBOT_SESSION_SAVE_FAILED");
 }
 
 const metroNames = [...new Set([...REGIONS, "서울", "경기", "수도권", "고양", "하남", "성남", "분당",
