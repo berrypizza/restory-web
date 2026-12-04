@@ -339,7 +339,9 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
   // "유리 문짝도 바꿔 주세요?"에 "싱크대 문짝 교체는 담당자가 확인해서…" — 고른 품목을 주어로 미루면 엇나감
   const subject = /^([가-힣 ]{2,16}?)(?:은|는)\s담당자가/.exec(text)?.[1];
   if (subject && namesPickedItem(c, subject)) return fallback(c, utterance, about);
-  const answer = politeAnswer(text, c);
+  // "사업자 계산서 발행돼요?"처럼 사진과 상관없는 질문에 "담당자가 사진을 보고 알려드려요"로 미루면 엇나감 → "확인해서"
+  const nonVisual = /결제|계산서|영수증|카드|현금|할부|영상|출입|주차|요일|주말|공휴일|휴일|몇시|시간|날짜|예약|직원|사람|전화|번호|연락|보증|하자|엘리베이터|냄새|소음|먼지|아기|반려|강아지|고양이|부가세|세금/.test(utterance.replace(/\s+/g, ""));
+  const answer = politeAnswer(nonVisual ? text.replace(/담당자가\s?사진을\s?보고\s/g, "담당자가 확인해서 ") : text, c);
   // Never cut off a sentence or its qualification to fit a Kakao bubble.
   return response.status === "completed" && answer && answer.length <= 220 ? { lead: answer } : fallback(c, utterance, about);
 }
