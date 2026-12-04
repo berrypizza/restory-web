@@ -3,7 +3,7 @@ import { after, NextResponse } from "next/server";
 import { SITE_URL } from "@/lib/landing-seo";
 import { services } from "@/lib/consultation-services";
 import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, rememberQuestion, saveConversation, type Conversation, type SkillRequest, type Step } from "./conversation";
-import { canFileIntake, readPhoneNumber, saveIntake } from "./intake";
+import { canFileIntake, readCustomerName, readPhoneNumber, saveIntake } from "./intake";
 import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, isQuestion, itemName, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, replyByKind, stepView, type Choice, type Reply } from "./replies";
 import { onlyDefers } from "./screen";
 import { readPhotos } from "./vision";
@@ -96,11 +96,11 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
   if (lead) outputs.push({ simpleText: { text: lead } });
   // 같은 단계에서 질문만 오갔다면 카드는 다시 띄우지 않고 버튼만 남김 (같은 카드 반복 방지)
   if (!repeatStep) {
-    const buttons = [
-      view.primary && choiceAction(view.primary),
-      view.call && { label: "전화하기", action: "phone", phoneNumber: PHONE_NUMBER },
-      operator(view.button),
-    ].filter(Boolean).slice(0, 3);
+    // 접수 뒤에는 '담당자와 카톡 상담'을 맨 앞에 — 눌러야 카카오톡 채널 채팅(담당자 화면)에 이 고객이 뜸
+    const buttons = (step === "done"
+      ? [operator(view.button), view.call && { label: "전화하기", action: "phone", phoneNumber: PHONE_NUMBER }]
+      : [view.primary && choiceAction(view.primary), view.call && { label: "전화하기", action: "phone", phoneNumber: PHONE_NUMBER }, operator(view.button)]
+    ).filter(Boolean).slice(0, 3);
     const card = { title: view.title, description: view.text, buttons };
     outputs.push(greetOnCard && view.text.length <= 230
       ? { basicCard: { ...card, thumbnail: COUNSELOR_PHOTO } }
@@ -266,9 +266,9 @@ async function sendCallback(callbackUrl: string, payload: unknown, userId: strin
  * 번호를 받으면 고객 접수로 저장 — 사진을 받아 줄이는 데 몇 초 걸리므로 콜백이 있으면 "접수하고 있어요"로 먼저 답함.
  * 번호 자체는 상담 상태에 남기지 않음.
  */
-function answerWithIntake(phone: string, c: Conversation, userId: string | null, firstTurn: boolean, callbackUrl: string | null) {
+function answerWithIntake(phone: string, name: string | null, c: Conversation, userId: string | null, firstTurn: boolean, callbackUrl: string | null) {
   const finish = async (deadline: number): Promise<Reply> => {
-    const result = await saveIntake(c, phone, deadline).catch(() => "failed" as const);
+    const result = await saveIntake(c, phone, deadline, true, name).catch(() => "failed" as const);
     if (result === "failed") return { lead: INTAKE_FAILED_TEXT, handoff: true };
     c.submitted = true;
     c.photoUrls = [];
@@ -391,7 +391,7 @@ export async function POST(request: Request) {
       const snapshot = { ...c, questions: [...c.questions], photoUrls: [...c.photoUrls] };
       after(() => saveIntake(snapshot, null, Date.now() + 8000, false).then(() => undefined));
     };
-    if (direct?.submitPhone) return answerWithIntake(direct.submitPhone, c, userId, firstTurn, callbackUrl);
+    if (direct?.submitPhone) return answerWithIntake(direct.submitPhone, readCustomerName(utterance), c, userId, firstTurn, callbackUrl);
     // 접수를 마친 뒤 온 사진은 접수에 붙지 않으므로 읽지 않고 담당자 채팅으로 안내함
     if (direct && callbackUrl && apiKey && photoUrls.length && !c.submitted) {
       // 받은 상태는 먼저 저장해 두어 판독 중에 온 다음 메시지도 이어지게 함

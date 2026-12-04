@@ -128,7 +128,7 @@ function ScheduleForm({ row, folder, onChange, onScheduled, onAddressConfirmed }
   }
   return <div className={s.detail}>
     <dl>
-      <dt>전화번호</dt><dd>{row.phone ? <a href={`tel:${row.phone}`}>{row.phone}</a> : "아직 없어요 · 카카오톡 채널 채팅으로 연락해 주세요"}</dd>
+      <dt>전화번호</dt><dd>{row.phone ? <a href={`tel:${row.phone}`}>{row.phone}</a> : "아직 없어요 · 고객이 챗봇에서 '담당자와 카톡 상담'을 누르면 카카오톡 채널 채팅에 떠요"}</dd>
       {(row.address_confirmed || folder === "held") && <><dt>방문 주소</dt><dd>{row.address}</dd></>}
       {row.notes && <><dt>고객 메모</dt><dd>{row.notes}</dd></>}
     </dl>
@@ -299,7 +299,7 @@ export default function IntakeDesk({ onView }: { onView: (id: string, date: stri
         <button className={s.summary} aria-expanded={expanded === row.id} aria-controls={expanded === row.id ? `intake-${row.id}` : undefined}
           onClick={() => setExpanded(expanded === row.id ? null : row.id)}>
           <span><strong>{row.customer_name}</strong><span>{row.item}</span>
-            {!row.phone && <span className={s.addressBadge}>카톡 상담 중</span>}
+            {!row.phone && <span className={s.addressBadge}>번호 없음</span>}
             {!row.address_confirmed && <span className={s.addressBadge}>주소 확인 필요</span>}
             <small>{receivedDate.format(new Date(row.received_at))} 접수{row.photo_count > 0 && ` · 사진 ${row.photo_count}장`}</small></span>
           <AdminIcon name="arrow" size={18} />

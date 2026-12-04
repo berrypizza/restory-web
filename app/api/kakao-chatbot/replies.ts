@@ -1,7 +1,7 @@
 import { findService, services } from "@/lib/consultation-services";
 import { randomUUID } from "node:crypto";
 import { findArea, isItem, newConversation, type Conversation, type Item, type SkillRequest, type Step } from "./conversation";
-import { looksLikePhoneAttempt, readPhoneNumber } from "./intake";
+import { looksLikePhoneAttempt, readCustomerName, readPhoneNumber } from "./intake";
 
 /*
  * 카카오톡 상담 흐름 — 한 번에 하나만 묻고, 모든 답은 버튼으로 고를 수 있게.
@@ -148,9 +148,10 @@ function summary(c: Conversation) {
 }
 
 /** 번호를 받는 카드 문구 — 요약 카드와 번호 카드가 같이 씀 */
-const PHONE_ASK = "채팅창에 번호만 적어 보내 주세요.\n예) 010-1234-5678";
+// 이름은 선택 — 접수함 이름이 되어 담당자가 카카오톡 채널 채팅에서 고객을 찾기 쉬움
+const PHONE_ASK = "번호와 성함을 적어 보내 주세요.\n예) 010-1234-5678 김지수";
 // 좁은 카드(PC 카톡)에서 "써요."만 다음 줄로 넘어가지 않게 뜻이 끊기는 자리에서 줄을 바꿈
-const PHONE_CONSENT = "번호는 상담 연락과 방문 일정\n안내에만 써요. 보내 주시면 이 용도에 동의하신 걸로 할게요.";
+const PHONE_CONSENT = "번호와 성함은 상담 연락과\n방문 일정 안내에만 써요. 보내 주시면 이 용도에 동의하신 걸로 할게요.";
 
 export function stepView(step: Step, c: Conversation, greeting: boolean): StepView {
   const help = "상담원과 바로 대화";
@@ -205,9 +206,9 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
   };
   if (step === "done") return {
     title: "접수됐어요 ✅",
-    text: `${summary(c)}\n\n담당자가 ${c.photos ? "사진을 보고 " : "내용을 확인하고 "}${CONTACT_WITHIN} 연락드릴게요.\n급하시면 ${PHONE_NUMBER}로 전화 주세요.`,
+    text: `${summary(c)}\n\n담당자가 ${c.photos ? "사진을 보고 " : "내용을 확인하고 "}${CONTACT_WITHIN} 연락드릴게요.\n카톡으로 바로 상담하시려면\n아래 버튼을 눌러 주세요.`,
     choices: [{ label: "처음으로", message: "처음으로", pick: "restart" }],
-    button: "카톡으로 상담",
+    button: "담당자와 카톡 상담",
     call: true,
   };
   // 요약 카드에서 바로 번호를 받음 — "번호 남기기"를 한 번 더 누르는 단계 없이
@@ -255,14 +256,15 @@ export function replyByKind(kind: string, c: Conversation, utterance: string): R
   const text = utterance.replace(/\s+/g, "");
   // "아 됐어요 그냥"은 맞장구가 아니라 그만두는 말, "진행해 주세요"는 나중에가 아님
   if (kind === "agree" && !/됐어|됐습니다|안할|필요없|그만|싫/.test(text)) return { lead: "언제든 편하게 물어보세요 🙂" };
-  if (kind === "later" && /나중|다음|이따|있다가|다녀와|갔다|와서|하고|보고|퇴근|생각|상의|물어|여쭤|연락드릴|올게|다시|주말|내일/.test(text)) return c.submitted ? { lead: `네, 담당자가 ${CONTACT_WITHIN} 연락드릴게요 🙂`, quiet: true } : { lead: "네, 편하실 때 이 채팅에 다시 말 걸어 주세요 🙂", quiet: true };
+  if (kind === "later" && /나중|다음|이따|있다가|다녀와|갔다|와서|하고|보고|퇴근|생각|상의|물어|여쭤|연락드릴|올게|다시|주말|내일|바빠|바쁘|정신없/.test(text)) return c.submitted ? { lead: `네, 담당자가 ${CONTACT_WITHIN} 연락드릴게요 🙂`, quiet: true } : { lead: "네, 편하실 때 이 채팅에 다시 말 걸어 주세요 🙂", quiet: true };
   if (kind === "returning") return { lead: "다시 찾아 주셔서 감사해요. 지난 상담이나 작업 이야기는 담당자와 바로 이어서 하실 수 있어요.", handoff: true };
   return null;
 }
 
 /** AI가 짚은 화제(예: 문짝 사이즈) — 짧은 명사구만 씀. 단정하는 말이 섞이면 버림 */
 function cleanTopic(about: string) {
-  const t = about.trim().replace(/[.!?~"'“”]+$/g, "").replace(/\s+/g, " ");
+  // "손잡이 위치 변경 가능"처럼 끝에 붙은 '가능·여부'는 떼고 씀 ("손잡이 위치 변경은 담당자가…")
+  const t = about.trim().replace(/[.!?~"'“”]+$/g, "").replace(/\s+/g, " ").replace(/\s?(?:가능\s?여부|가능성|가능|여부)$/, "").trim();
   if (!/^[가-힣0-9A-Za-z ·]{2,14}$/.test(t) || /(?:요|다|까|죠|니|함|음|됨)$/.test(t)) return "";
   return /가능(?!\s?여부)|불가|무료|할인|보증|있음|없음|안됨|필요/.test(t) ? "" : t;
 }
@@ -423,6 +425,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if ((nextStep(c) === "phone" || nextStep(c) === "confirm") && !attached && looksLikePhoneAttempt(utterance)) {
     return { lead: "번호 자릿수가 맞지 않아요. 다시 한 번 확인해 주세요.\n예) 010-1234-5678" };
   }
+  // 번호 단계에서 이름만 보내면 번호와 함께 다시 받음 ("김지수"를 동네 이름이나 질문으로 읽지 않게)
+  if ((nextStep(c) === "phone" || nextStep(c) === "confirm") && !attached && !/\d/.test(utterance) && utterance.trim().length <= 12 && readCustomerName(utterance)) {
+    return { lead: "번호와 성함을 한 번에 적어 주시면 접수를 마칠게요.\n예) 010-1234-5678 김지수" };
+  }
 
   if (/다른품목|품목(?:을)?바꿀|품목변경|잘못골랐/.test(text)) return applyPick("edit:item", c);
   if (/지역(?:을)?바꿀|지역변경|지역잘못/.test(text)) return applyPick("edit:area", c);
@@ -513,8 +519,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     }
     place = c.areaLabel;
     consumed = true;
-  } else if (!attached && !found && !c.submitted) {
-    // 목록에 없는 동네 이름(예: 가정동이요)도 받아 둠
+  } else if (!attached && !found && !c.submitted && (!c.area || before === "area")) {
+    // 목록에 없는 동네 이름(예: 가정동이요)도 받아 둠 — 지역을 이미 받았으면 "홍길동"처럼 동·구로 끝나는 이름으로 덮어쓰지 않음
     const named = PLACE_ONLY.exec(utterance.trim())?.[1];
     if (named && !NOT_PLACE.test(named)) {
       c.area = "unknown";
@@ -612,7 +618,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/이시간|밤|새벽|늦게|주말|휴일|일요일/.test(text) && /답장|답변|답이|답해|답을|대답/.test(text)) {
     return say(`네, 리사는 언제든 바로 답해요. 담당자는 접수를 마치면 ${CONTACT_WITHIN} 연락드려요.`);
   }
-  if (!c.submitted && !asking && (/상의|생각해보|생각좀|고민해보|고민좀|알아보고|다시연락|연락드릴게|(?:나중|다음)에(?:할게|연락|다시|올게)|(?:물어보고|여쭤보고|얘기해보고|얘기하고|말해보고|의논하고)(?:올게|다시|연락|할게|말씀)|운전중|운전하고있|(?:이따|있다가|이따가)(?:할게|다시|연락|올게|말씀)|(?:퇴근하고|퇴근후에?|집에가서|들어가서|저녁에|주말에)(?:다시)?(?:올게|할게|연락|말씀|들어올)/.test(text) || (/고민(?:되|이네|이에요|이야|중)|생각중/.test(text) && !/색|자재|디자인|어떤|뭘로|무엇/.test(text)))) {
+  if (!c.submitted && !asking && (/상의|생각해보|생각좀|고민해보|고민좀|알아보고|다시연락|연락드릴게|(?:나중|다음)에(?:할게|연락|다시|올게)|(?:물어보고|여쭤보고|얘기해보고|얘기하고|말해보고|의논하고)(?:올게|다시|연락|할게|말씀)|운전중|운전하고있|^(?:지금|제가|요즘|오늘|좀|아)*(?:좀)?바빠서(?:요|그래요|그런데|나중에)?$|(?:이따|있다가|이따가)(?:할게|다시|연락|올게|말씀)|(?:퇴근하고|퇴근후에?|집에가서|들어가서|저녁에|주말에)(?:다시)?(?:올게|할게|연락|말씀|들어올)/.test(text) || (/고민(?:되|이네|이에요|이야|중)|생각중/.test(text) && !/색|자재|디자인|어떤|뭘로|무엇/.test(text)))) {
     // 나중에 하겠다는 말에는 붙잡지 않음 — 카드와 "사진을 보내 주시면" 한 줄을 다시 띄우지 않음
     const deciding = /상의|생각|고민|알아보|물어보|여쭤|의논|얘기해보|얘기하고|말해보/.test(text);
     return { ...say(deciding ? "네, 천천히 정하시고 편하실 때 이 채팅에 다시 말씀해 주세요 🙂" : "네, 편하실 때 이 채팅에 다시 말 걸어 주세요 🙂"), quiet: true };
@@ -678,7 +684,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say("상부장 처짐 수리는 3년, PET 문짝은 물에 불어 부푸는 문제를 3년 보증해요. 얼마나 오래 쓰실 수 있는지는 담당자가 자재와 함께 안내해 드려요.");
   }
   // "얼마나 걸려요"가 비용 질문으로 잡히지 않도록 시간 질문을 먼저 봄
-  if (/소요시간|얼마나걸|몇시간|시간이얼마|작업시간|시공시간|며칠|오래걸|(?:작업|시공|공사)기간/.test(text)) {
+  if (/소요시간|얼마나걸|몇시간|시간이얼마|작업시간|시공시간|며칠|오래걸|(?:작업|시공|공사)기간|하루(?:에|만에|안에|만)?(?:끝|다되|다돼|완료)|당일(?:에)?(?:끝|완료)|금방끝/.test(text)) {
     return say(`작업 시간은 수리 범위에 따라 달라요. 담당자가 ${c.noPhoto ? "확인하고" : "사진을 보고"} 방문 전에 알려드려요.`);
   }
   // "견적 비용 따로 있나요?" — 사이트에 정해 둔 사실이 없으므로 단정하지 않음
@@ -729,6 +735,14 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (asking && /(?:상담|접수|신청)(?:이|은|는|가)?(?:다)?(?:끝난|끝났|끝이|완료|된건|됐나|된거|됐어|되었|들어갔)/.test(text)) {
     return say(c.submitted ? `네, 접수됐어요. 담당자가 ${CONTACT_WITHIN} 연락드려요.` : "아직 접수 전이에요. 번호까지 남겨 주시면 접수를 마치고 담당자가 연락드려요.");
   }
+  // "리스토리 처음 들어봐요", "뭐 하는 곳이에요?" — 사이트에 적힌 사실로 소개
+  if (/처음(?:들어|듣)|처음(?:보는|봐요|보네)(?:요)?(?:회사|업체|곳|데)|들어본적|(?:뭐|무엇|무슨일)(?:을)?하는(?:곳|데|회사|업체)|어떤(?:곳|회사|업체)(?:이에요|예요|인가요|이죠)/.test(text)) {
+    return say("리스토리는 싱크대·소파·의자 같은 가구를 찾아가서 고쳐 드려요. 사례는 홈페이지에 있어요.\nhttps://www.restorystudio.co.kr/cases");
+  }
+  // "사진은 카톡으로 보내면 되죠?"
+  if (/사진/.test(text) && /(?:카톡|카카오톡|채팅|여기|이곳|이채팅)(?:으로|로|에)/.test(text) && /보내|올리/.test(text) && asking) {
+    return say(`네, 이 채팅으로 보내 주시면 돼요. ${HOW_TO_SEND_ANY}`);
+  }
   if (!asking && !c.submitted && /처음(?:이용|써|사용|해봐|이에요|이라|입니다|인데)|처음이(?:에요|라|용)/.test(text)) {
     return say("반가워요 🙂 처음이셔도 어렵지 않아요. 사진, 지역, 번호만 차례로 남겨 주시면 돼요.");
   }
@@ -756,8 +770,11 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say(`📷 ${(guide ?? OTHER_GUIDE).photos}\n${HOW_TO_SEND_ANY}`);
   }
   if (!asking && /변색|변했|바랬|바래졌|누렇|누래|얼룩/.test(text)) return say("색이 변한 곳도 함께 볼게요. 변한 부분이 잘 보이게 사진을 찍어 주세요.");
-  if (/색상|색감|색차이|색깔|무슨색|색(?:을|은)?고[르를]|컬러|원목느낌|무늬/.test(text)) {
+  if (/색상|색감|색차이|색깔|무슨색|색(?:을|은)?고[르를]|컬러|원목느낌|무늬|색.{0,4}(?:고르|골라|선택)/.test(text)) {
     if (c.service === "doors") return say("여러 색상 샘플이 있어요. 화면과 실제 색이 달라 보일 수 있어서 방문 때 실물 샘플을 보고 고르시면 돼요.");
+    // "가죽 소파 색깔 바꿀 수 있어요?"는 부분 수리 색 맞춤이 아니라 색을 바꾸는 일
+    if (/바꾸|바꿀|바꿔|변경|다른색|염색|칠하|칠해|도색/.test(text)) return say(`${c.service === "leather" || /가죽/.test(text) ? "가죽 " : ""}색을 바꾸는 작업이 되는지는 담당자가 ${c.noPhoto ? "확인해서" : "사진을 보고"} 알려드려요.`);
+    if (/고르|골라|선택|정할/.test(text) && (c.service === "chairs" || c.service === "sofa" || c.service === "leather")) return say("원단과 색은 담당자가 상담할 때 함께 안내해 드려요.");
     return say("부분 교체는 색 차이가 날 수 있어요. 기존 색과 광택에 가장 가까운 자재를 찾아 비교해 드려요.");
   }
   // "의자 4개요"처럼 수량만 알려 주면 받아 둠 (고객이 쓴 말은 접수 메모에 남음) — AI가 "가능해요"로 확답하지 않게 정해진 답으로
