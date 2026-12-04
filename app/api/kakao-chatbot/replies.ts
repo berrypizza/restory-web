@@ -16,8 +16,8 @@ import { looksLikePhoneAttempt, readCustomerName, readPhoneNumber } from "./inta
 /** block이 있으면 그 블록(사진 보내기 플러그인)을 바로 엶 */
 export type Choice = { label: string; message: string; pick: string; block?: string };
 /** refresh: 품목·지역·사진을 새로 받음 — 요약 카드는 새 내용으로, 품목 카드는 질문을 다시 보여줌 */
-/** quiet: 붙잡지 않는 답 — 카드와 "다음에 할 일" 한 줄을 다시 띄우지 않음 */
-export type Reply = { lead?: string; handoff?: boolean; hidePick?: string; submitPhone?: string; refresh?: boolean; quiet?: boolean };
+/** quiet: 붙잡지 않는 답 — 카드와 "다음에 할 일" 한 줄을 다시 띄우지 않음 · stopped: 그만두겠다는 고객 — 단계 버튼(지역 고르기 등) 대신 "이어서 상담하기" 하나만 */
+export type Reply = { lead?: string; handoff?: boolean; hidePick?: string; submitPhone?: string; refresh?: boolean; quiet?: boolean; stopped?: boolean };
 /** primary: 카드 첫 버튼 · button: 상담원 연결 버튼 이름 · call: 전화 걸기 버튼 */
 export type StepView = { title: string; text: string; choices: Choice[]; button: string; primary?: Choice; call?: boolean };
 
@@ -437,7 +437,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // 그만두겠다는 말에는 붙잡지 않고 언제든 다시 이어갈 수 있다고만 함 (번호까지 남긴 뒤라면 취소는 담당자가 도움)
   if (/^(?:그냥|일단|음|아|아니|그럼|그러면|저는|전)?(?:안할래요|안할게요|안할께요|안해요|안할래|됐어요|됐습니다|그만|그만할게요|그만할래요|그만둘게요|취소|취소할게요|취소해주세요|(?:상담|접수|예약|신청)(?:은|을|도|좀)?취소(?:할게요|할께요|할래요|해주세요|해줘요|요|하고싶어요|하겠습니다)?|필요없어요|안해도돼요|다음에할게요|나중에할게요|나중에다시할게요|생각해볼게요|생각좀해볼게요|좀더생각해볼게요)(?:그냥|이제|요)?$/.test(text)) {
     if (c.submitted) return { lead: "접수 취소는 담당자가 바로 도와드려요.", handoff: true };
-    return { lead: "알겠어요. 다시 필요하실 때 언제든 말 걸어 주세요 🙂", quiet: true };
+    return { lead: "알겠어요. 다시 필요하실 때 언제든 말 걸어 주세요 🙂", quiet: true, stopped: true };
   }
 
   // ── 번호를 보내면 접수 (번호는 상담 상태에 담지 않고 바로 접수로 넘김) ──
@@ -668,6 +668,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (asking && /저녁|밤|야간|늦게|새벽/.test(text) && /와(?:주|줄|요|도)|오(?:시|세|실|나요)|방문|출장/.test(text) && !/(?:월|화|수|목|금|토|일)요일/.test(text)) {
     return say("방문 시간은 담당자가 연락드릴 때 함께 정해요.");
   }
+  // "휴무일이 언제예요?" — 채팅은 언제든, 방문 날은 연락할 때 정함 (방문 날짜 답보다 먼저)
+  if (/휴무|쉬는날|정기휴|쉬는요일|문닫는날|쉬시나요|쉬시는날|쉬나요/.test(text) && !/작업중|쉬었다|쉬고/.test(text)) return say("상담은 이 채팅에 언제든 남기실 수 있어요. 방문 날짜는 담당자가 연락드릴 때 함께 정해요.");
   if (/몇시까지|몇시부터|운영시간|영업시간|저녁에도|밤에도|야간|늦게도|새벽/.test(text) || (/(?:주말|휴일|공휴일|토요일|일요일|명절)(?:에도|도|에)/.test(text) && /상담|문의|채팅|카톡|톡|답/.test(text) && !/방문|작업|시공|공사|오시|와주|출장/.test(text))) {
     return say("상담은 이 채팅에 언제든 남기실 수 있어요. 작업 시간대는 방문 날짜를 정할 때 담당자와 맞춰요.");
   }
@@ -837,6 +839,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (!unavailable && /사진|이미지/.test(text) && /어떤|어떻게|무슨|찍|몇장|보내는법|보내면|보내야/.test(text)) {
     return say(`📷 ${(guide ?? OTHER_GUIDE).photos}\n${HOW_TO_SEND_ANY}`);
   }
+  // "오래 앉으면 허리가 아파요" — 몸을 살피겠다고 하지 않고 불편을 받아 줌
+  if (!asking && /허리|엉덩이|무릎|골반|어깨|꼬리뼈/.test(text) && /아파|아프|불편|배기|결려|저려/.test(text)) return say(c.service === "sofa" || c.service === "chairs" || /소파|의자|쿠션|방석/.test(text) ? "많이 불편하셨겠어요. 꺼진 곳도 함께 볼게요." : "많이 불편하셨겠어요. 말씀하신 내용도 함께 볼게요.");
   if (!asking && /긁|스크래치|기스/.test(text)) return say("긁힌 곳도 함께 볼게요. 긁힌 부분이 잘 보이게 사진을 찍어 주세요.");
   if (!asking && /변색|변했|바랬|바래졌|누렇|누래|얼룩/.test(text)) return say("색이 변한 곳도 함께 볼게요. 변한 부분이 잘 보이게 사진을 찍어 주세요.");
   if (/색상|색감|색차이|색깔|무슨색|색(?:을|은)?고[르를]|컬러|원목느낌|무늬|색.{0,4}(?:고르|골라|선택)|색.{0,10}(?:맞추|맞출|맞춰|똑같|같게|비슷)/.test(text)) {

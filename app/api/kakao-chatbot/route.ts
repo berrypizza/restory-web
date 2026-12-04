@@ -120,7 +120,9 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
 
   // 카드에 이미 있는 버튼(사진 보내기 등)은 아래 빠른 답장에서 빼서 같은 버튼이 두 번 보이지 않게 함
   const onCard = !repeatStep ? view.primary?.pick : undefined;
-  const quickReplies = view.choices.filter(choice => choice.pick !== reply.hidePick && choice.pick !== onCard).map(choiceAction);
+  // 그만두겠다는 고객에게 지역·사진 고르기 버튼을 계속 보이면 붙잡는 셈 — 상태를 실은 "이어서 상담하기" 하나만 남김
+  const resume: Choice = { label: "이어서 상담하기", message: "상담 이어가기", pick: "resume" };
+  const quickReplies = (reply.stopped ? [resume] : view.choices.filter(choice => choice.pick !== reply.hidePick && choice.pick !== onCard)).map(choiceAction);
   return body(outputs, quickReplies, [lead, view.title, view.text].filter(Boolean).join("\n\n"));
 }
 
