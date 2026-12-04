@@ -9,6 +9,8 @@ const DEFERS = /(?:알려|안내해|안내|확인해|살펴|봐|도와|상담해
 /** 사진·번호를 채팅에 남겨 달라는 부탁 */
 const ASKS = /(?:사진|번호|채팅|말씀)[^.!?]*(?:주세요|주시면 돼요)$/;
 const ACK = /^(?:네|좋아요|감사합니다|고마워요|알겠어요)$/;
+/** 사실을 말하지 않는 인사·배려 문장 ("네, 천천히 다녀오세요", "많이 불편하셨겠어요") */
+const SOCIAL = /^(?:네|그럼요|괜찮아요)?[,\s]*(?:천천히|편하게|편하실 때)[^.!?\d]{0,16}(?:하세요|오세요|다녀오세요|보세요|말씀해 주세요|말 걸어 주세요)$|^(?:많이 )?(?:불편하셨겠어요|걱정되셨겠어요|놀라셨겠어요|속상하셨겠어요|번거로우셨겠어요)$/;
 /** 상부장이 떨어질 위험 안내 (SYSTEM_PROMPT가 시키는 안전 문장) */
 const SAFETY = /사용을\s?멈추|장\s?아래|아래를\s?피/;
 /** 약속 문장 안에 끼어든 단정 — "여러 색이 있어서 담당자가…", "바로 쓰셔도 되니…" */
@@ -28,5 +30,5 @@ export function onlyDefers(text: string) {
     .map(line => line.trim().replace(/^네,\s*/, "").replace(/[.!~]+$/, "").trim())
     .filter(Boolean);
   return sentences.length > 0 && sentences.every(line => SAFETY.test(line)
-    || (!CLAIM.test(line) && (ACK.test(line) || DEFERS.test(line) || ASKS.test(line) || /[?？]$/.test(line))));
+    || (!CLAIM.test(line) && (ACK.test(line) || SOCIAL.test(line) || DEFERS.test(line) || ASKS.test(line) || /[?？]$/.test(line))));
 }

@@ -695,7 +695,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const aboutWork = /작업|공사|시공|수리|교체|천갈이|할때|하면|동안/.test(text);
   const askedDuringWork = /[?？]/.test(utterance) || /나나요|날까요|걱정|작업(?:할때|중|하면)/.test(text) || (aboutWork && /많이|심한|심해|괜찮|생기/.test(text));
   // "밑판 바꾸면 냄새도 없어지나요?"는 작업 중 냄새가 아니라 고친 뒤 결과를 묻는 말
-  if (askedDuringWork && !/에서|없어지|사라지|없앨|제거/.test(text) && /먼지|냄새|소음|시끄럽|가루/.test(text)) return say("먼지·냄새·소음은 작업 내용에 따라 달라요. 담당자가 방문 전에 알려드려요.");
+  if (askedDuringWork && !/에서|없어지|없어져|없어질|사라지|사라져|없앨|제거|빠지|빠져/.test(text) && /먼지(?!역)|냄새|소음|시끄럽|가루/.test(text)) return say("먼지·냄새·소음은 작업 내용에 따라 달라요. 담당자가 방문 전에 알려드려요.");
   // "고양이가 긁은 자국도 복원되나요?"는 방문 안내가 아니라 고칠 수 있느냐는 말
   if (asking && !/긁|뜯|자국|흠집|발톱|오줌|소변|냄새|먼지|소음|시끄/.test(text) && /강아지|고양이|반려|애완|아기|아이가|애기/.test(text)) {
     return say("반려동물이나 아이가 있으면 방문 날짜를 정할 때 알려 주세요. 담당자가 미리 맞춰 드려요.");
@@ -822,6 +822,18 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     const unit = count[0].slice(count[1].length).trim();
     return say(`네, ${/\d/.test(count[1]) ? count[1] + unit : `${count[1]} ${unit}`} 모두 함께 봐 드릴게요. 수량은 담당자에게 전해 둘게요.`);
   }
+  // "사진 화질이 안 좋은데 괜찮아요?"
+  if (!attached && asking && /사진/.test(text) && /화질|흐릿|흐려|흔들|어두|잘안나|잘안보|각도|멀리|잘못찍/.test(text)) {
+    return say("네, 괜찮아요. 보이는 대로 보내 주시면 담당자가 확인해요. 찍기 어려우면 사진 없이도 상담할 수 있어요.");
+  }
+  // "제 번호로 연락 주시면 돼요" — 카톡으로는 번호가 오지 않으므로 직접 남겨 달라고 함
+  if (!readPhoneNumber(utterance) && /(?:제|내|저의|이)?번호로(?:연락|전화|문자)/.test(text)) {
+    return say(c.submitted ? `네, 남겨 주신 번호로 ${CONTACT_WITHIN} 연락드릴게요.` : "카톡으로는 번호가 저희에게 오지 않아요. 마지막 단계에서 번호를 남겨 주시면 담당자가 연락드려요.");
+  }
+  // "비싸네요.." — 붙잡지 않고 견적을 보고 정하면 된다고만
+  if (!asking && /^(?:아|음|헐|와|흠|ㅠ+|ㅜ+)*(?:좀|너무|생각보다|꽤|많이)?비싸(?:네요|다|네|요|군요|네용|네ㅠ+|요ㅠ+)?(?:ㅠ+|ㅜ+)?$/.test(text.replace(/[.,~…!]+/g, ""))) {
+    return say("가격이 부담되시면 담당자에게 편하게 말씀해 주세요. 견적을 보시고 진행할지 정하시면 돼요.");
+  }
   // 전화 상담도 함 — 번호를 남기면 담당자가 전화하고, 급하면 대표번호로 바로 걸 수 있음
   if (/(?:전화번호|대표번호|연락처|번호|직통)(?:가|는|좀|를)?(?:뭐|어떻게|알려|알수|어디|있)/.test(text) && !/^(?:제|내|저의)/.test(text)) {
     return say(`리스토리 대표번호는 ${PHONE_NUMBER}이에요. 바로 전화하셔도 돼요.`);
@@ -864,6 +876,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
 
   if (greetings.has(text) || !text) return {};
   if (/^(?:잠깐|잠시|잠깐만|잠시만)(?:요|만요|기다려주세요|만기다려주세요)?$/.test(text)) return { lead: "네, 천천히 하세요 🙂", quiet: true };
+  // "잠깐 애기 좀 보고 올게요", "밥 먹고 올게요"
+  if (!/[?？]/.test(utterance) && /(?:보고|하고|먹고|갔다|다녀|씻고|챙기고)(?:좀)?(?:올게요|올께요|올게|오겠습니다|올게용)$/.test(text)) return { lead: "네, 천천히 다녀오세요 🙂", quiet: true };
   // "음.. 알겠어요", "아 네"처럼 앞에 붙은 감탄사와 점은 떼고 봄
   const bare = text.replace(/[.,~…·]+/g, "").replace(/^(?:(?:[ㅋㅎ]+|음+|아+|어+|오+|그럼|네|넹|넵|예)(?=.))+/, "");
   if (/^(?:감사(?:합니다|해요)?|고마워요|고맙습니다|네|넵|알겠습니다|알겠어요|알았어요|알겠슴다|알겠심다|알겠음|알겠슴니다|알겠당|넹|넵넵|네네|ㅇㅇ|응|웅|그렇군요|그렇구나|아하|좋아요|좋네요|좋습니다|ㅇㅋ|오케이|ok|okay|ㅋ+|ㅎ+)$/.test(bare)) {
