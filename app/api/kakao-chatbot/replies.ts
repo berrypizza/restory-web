@@ -262,16 +262,20 @@ export function replyByKind(kind: string, c: Conversation, utterance: string): R
 }
 
 /** AI가 짚은 화제(예: 문짝 사이즈) — 짧은 명사구만 씀. 단정하는 말이 섞이면 버림 */
-function cleanTopic(about: string) {
+function cleanTopic(about: string, utterance = "") {
   // "손잡이 위치 변경 가능"처럼 끝에 붙은 '가능·여부'는 떼고 씀 ("손잡이 위치 변경은 담당자가…")
   const t = about.trim().replace(/[.!?~"'“”]+$/g, "").replace(/\s+/g, " ").replace(/\s?(?:가능\s?여부|가능성|가능|여부)$/, "").trim();
   if (!/^[가-힣0-9A-Za-z ·]{2,14}$/.test(t) || /(?:요|다|까|죠|니|함|음|됨)$/.test(t)) return "";
+  // "상판 크랙 수리 상태 문의", "고객 인사 및 상담 시작"처럼 고객이 쓰지 않은 말로 지은 화제는 쓰지 않음
+  if (/\s및\s|(?:문의|질문|요청|인사|시작|안내)$/.test(t)) return "";
+  const heard = utterance.replace(/\s+/g, "");
+  if (heard && !t.split(/[\s·]+/).some(word => word.length >= 2 && heard.includes(word.slice(0, 2)))) return "";
   return /가능(?!\s?여부)|불가|무료|할인|보증|있음|없음|안됨|필요/.test(t) ? "" : t;
 }
 
 export function fallback(c?: Conversation, utterance = "", about = ""): Reply {
   const asking = !utterance || isQuestion(utterance);
-  const named = cleanTopic(about);
+  const named = cleanTopic(about, utterance);
   if (c?.submitted && !asking) return { lead: AFTER_FILED_NOTE, handoff: true };
   // 고치는 일을 물을 때만 "사진을 보고" — "몇 분이 오세요?" 같은 질문은 사진과 상관없음
   const aboutRepair = /수리|교체|고치|고쳐|리폼|천갈이|보수|시공|작업|되나요|돼요|하나요|가능|도되|도돼/.test(utterance.replace(/\s+/g, ""));
@@ -387,6 +391,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     || /(?:상담직원|상담원|상담사|담당자|사람|직원)(?:분|님)?(?:이랑|랑|하고|과|와|한테|에게).{0,8}(?:얘기|이야기|대화|채팅|상담|통화)(?:하고싶|할래|할게|원해|해주|하고파|하면)/.test(text)
     // "상담원 언제 연결돼요?", "사람 좀 바로 연결해 주세요"
     || /(?:상담직원|상담원|상담사|담당자|직원)(?:분|님)?(?:은|이|가|좀|하고|이랑|랑|과|와|한테|에게)?.{0,6}(?:연결|바꿔|넘겨)/.test(text)) {
+    // "담당자분이랑 통화하고 싶어요" — 채팅 연결과 함께 바로 걸 수 있는 번호도 알려 줌
+    if (/통화|전화/.test(text)) return { lead: `통화를 원하시면 ${PHONE_NUMBER}로 바로 전화하셔도 돼요.`, handoff: true };
     return { handoff: true };
   }
   const fresh = !c.service && !c.photos && !c.noPhoto && !c.area;
@@ -399,6 +405,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // "그냥 다른 데 알아볼게요" — 붙잡지 않음
   if (!c.submitted && /다른(?:데|곳|업체)(?:를|도|에서|좀)?(?:알아볼|알아보|찾아볼|해볼|할게|갈게)/.test(text)) {
     return { lead: "네, 비교해 보시고 편하실 때 다시 말 걸어 주세요 🙂", quiet: true };
+  }
+  // "그냥 제가 직접 고쳐볼까 싶기도 해요" — 붙잡지 않고, 어려우면 다시 오시라고만
+  if (!c.submitted && /(?:제가|내가|혼자|직접)(?:직접)?(?:고쳐|수리해|해|갈아|바꿔|붙여|손봐)(?:볼까(?:싶|해|하)|보려(?:고|구)|봐야겠|볼게|볼래|보고싶)/.test(text) && !/[?？]/.test(utterance)) {
+    return { lead: "네, 해 보시다가 어려우면 언제든 이 채팅에 다시 말 걸어 주세요 🙂", quiet: true };
   }
   // "이 채팅 계속 열어둬야 해요?"
   if (/(?:채팅|창|카톡|대화)(?:방|창)?(?:을|은)?(?:계속)?(?:열어|켜|띄워)(?:둬|놔|두어|놓아)|(?:채팅|창|대화)(?:방|창)?(?:을|은)?(?:닫아도|나가도|꺼도)/.test(text)) {
@@ -538,7 +548,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (!attached && /사진/.test(text) && /여러장|여러개|많이|몇장까지|더보내|추가로/.test(text) && /돼|되|가능|괜찮/.test(text)) {
     return say("네, 여러 장 보내셔도 돼요. 앨범에서 한 번에 골라도 돼요.");
   }
-  if (/소개(?:로|받아|받고|해줘서|해주셔서|받았)|추천(?:받아|받고|으로|해줘서)/.test(text) && !/[?？]/.test(utterance)) {
+  if ((/소개(?:로|받아|받고|해줘서|해주셔서|받았)|추천(?:받아|받고|으로|해줘서)/.test(text) || /(?:친구|지인|아는분|이웃|동생|언니|누나|형|엄마|어머니|동료)(?:가|이|분이|께서|한테|에게)?.{0,10}(?:괜찮다|좋다|잘한다|잘해|추천|소개)/.test(text)) && !/[?？]/.test(utterance)) {
     return say("소개로 찾아 주셔서 감사해요 🙂");
   }
   if (/알아서(?:해|잘|진행)/.test(text)) return say("네, 사진을 보내 주시면 담당자가 보고 알맞게 안내해 드려요.");
@@ -653,11 +663,16 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/샘플|견본/.test(text)) {
     return say(c.service === "doors" ? "여러 색상 샘플이 있어요. 화면과 실제 색이 달라 보일 수 있어서 방문 때 실물 샘플을 보고 고르시면 돼요." : "자재 샘플은 담당자가 상담할 때 함께 안내해 드려요.");
   }
+  if (/(?:주방|부엌|공간|자리|싱크대|현관|복도)(?:이|가|은|는)?(?:좀|너무|많이)?(?:좁|작아)/.test(text) && !/소파|의자/.test(text)) {
+    return say("공간이 좁아도 작업이 되는지는 담당자가 사진을 보고 알려드려요.");
+  }
   if (/(?:집|자리|현장)에?(?:있어야|계셔야|없어도|안계셔도)|부재중|집(?:을)?비워|없을때/.test(text)) {
     return say("방문 때 집에 계셔야 하는지는 방문 날짜를 정할 때 담당자와 맞춰요.");
   }
   // "싱크대에서 냄새가 나요"처럼 증상을 말한 문장은 빼고, 작업 중 먼지·냄새를 묻는 말에만
-  const askedDuringWork = /[?？]/.test(utterance) || /나나요|날까요|많이|심한|심해|괜찮|생기|걱정|작업(?:할때|중|하면)/.test(text);
+  // "가죽 냄새가 너무 심해요"는 가구 상태를 말한 것 — '심해·많이'는 작업 이야기와 함께일 때만
+  const aboutWork = /작업|공사|시공|수리|교체|천갈이|할때|하면|동안/.test(text);
+  const askedDuringWork = /[?？]/.test(utterance) || /나나요|날까요|걱정|작업(?:할때|중|하면)/.test(text) || (aboutWork && /많이|심한|심해|괜찮|생기/.test(text));
   // "밑판 바꾸면 냄새도 없어지나요?"는 작업 중 냄새가 아니라 고친 뒤 결과를 묻는 말
   if (askedDuringWork && !/에서|없어지|사라지|없앨|제거/.test(text) && /먼지|냄새|소음|시끄럽|가루/.test(text)) return say("먼지·냄새·소음은 작업 내용에 따라 달라요. 담당자가 방문 전에 알려드려요.");
   // "고양이가 긁은 자국도 복원되나요?"는 방문 안내가 아니라 고칠 수 있느냐는 말
@@ -778,7 +793,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say("부분 교체는 색 차이가 날 수 있어요. 기존 색과 광택에 가장 가까운 자재를 찾아 비교해 드려요.");
   }
   // "의자 4개요"처럼 수량만 알려 주면 받아 둠 (고객이 쓴 말은 접수 메모에 남음) — AI가 "가능해요"로 확답하지 않게 정해진 답으로
-  const count = /(\d{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s?(?:개|짝|세트|조|칸|쪽)(?!으로|에|이\s?(?:기울|내려|처지|꺼))/.exec(utterance);
+  const count = /(\d{1,3}|열\s?(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉)|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|스물\s?(?:한|두|세|네|다섯)?|서른|마흔|쉰)\s?(?:개|짝|세트|조|칸|쪽)(?!으로|에|이\s?(?:기울|내려|처지|꺼))/.exec(utterance);
   if (count && !/^한\s?쪽/.test(count[0]) && !c.submitted && !/[?？]/.test(utterance) && !/나요|까요|얼마|(?<!정)도(?:되|돼)|가능/.test(text)) {
     const unit = count[0].slice(count[1].length).trim();
     return say(`네, ${/\d/.test(count[1]) ? count[1] + unit : `${count[1]} ${unit}`} 모두 함께 봐 드릴게요. 수량은 담당자에게 전해 둘게요.`);

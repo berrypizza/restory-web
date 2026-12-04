@@ -14,6 +14,13 @@ const SAFETY = /사용을\s?멈추|장\s?아래|아래를\s?피/;
 /** 약속 문장 안에 끼어든 단정 — "여러 색이 있어서 담당자가…", "바로 쓰셔도 되니…" */
 const CLAIM = /있어서|있으니|있고 |없어서|없으니|가능한 |가능하니|가능하고|괜찮|필요\s?없|않아도|해도 되|해도 돼|바로 (?:사용|쓸|쓰)|보통 |대부분|여러 |항상|무료|선택할 수|고를 수|중에서|드릴까요|해드릴까|제공|어려|어렵|불가|안 ?돼|못 ?해/;
 
+/** 고객이 말하지 않은 증상·부품 — AI가 끌어오면 엇나간 답 ("문이 안 닫혀요"에 "곰팡이 냄새나 손잡이 문제도 함께 확인할게요") */
+const PROBLEM_WORDS = /곰팡|냄새|손잡이|경첩|누수|얼룩|타일|조명|수전|배수|벌레|가스|레일/g;
+export function staysOnTopic(text: string, said: string) {
+  const heard = said.replace(/\s+/g, "");
+  return [...text.matchAll(PROBLEM_WORDS)].every(([word]) => heard.includes(word));
+}
+
 export function onlyDefers(text: string) {
   if (/모름|모르겠|모릅니다/.test(text)) return false;
   const sentences = text.replace(EMOJI, "")

@@ -5,7 +5,7 @@ import { services } from "@/lib/consultation-services";
 import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, rememberQuestion, saveConversation, type Conversation, type SkillRequest, type Step } from "./conversation";
 import { canFileIntake, readCustomerName, readPhoneNumber, saveIntake } from "./intake";
 import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, isQuestion, itemName, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, replyByKind, stepView, type Choice, type Reply } from "./replies";
-import { onlyDefers } from "./screen";
+import { onlyDefers, staysOnTopic } from "./screen";
 import { readPhotos } from "./vision";
 
 export const runtime = "nodejs";
@@ -319,7 +319,7 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
     .filter(line => line && !(line.length <= 14 && !/[.!?요다]$/.test(line)))
     .join("\n");
   // 정해 둔 사실 밖의 일을 단정하거나 "모름"이라고 쓰면 정해진 답으로 — 담당자가 알려드린다·상담해 드린다는 말, 되묻는 말, 안전 안내만 씀
-  if (!onlyDefers(text)) return fallback(c, utterance, about);
+  if (!onlyDefers(text) || !staysOnTopic(text, [utterance, ...c.questions, c.service ? itemName(c) : ""].join(" "))) return fallback(c, utterance, about);
   // 묻지 않고 사정만 말했는데 "그건 담당자가 확인해서 알려드려요"로 답하면 엇나감 → 말한 내용을 짚어 받음
   if (!isQuestion(utterance) && /^그건\s/.test(text)) return fallback(c, utterance, about);
   const answer = politeAnswer(text, c);
