@@ -4,7 +4,7 @@ import { SITE_URL } from "@/lib/landing-seo";
 import { services } from "@/lib/consultation-services";
 import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, rememberQuestion, saveConversation, type Conversation, type SkillRequest, type Step } from "./conversation";
 import { canFileIntake, readCustomerName, readPhoneNumber, saveIntake } from "./intake";
-import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, isQuestion, itemName, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, replyByKind, stepView, type Choice, type Reply } from "./replies";
+import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, isQuestion, itemName, namesPickedItem, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, replyByKind, stepView, type Choice, type Reply } from "./replies";
 import { onlyDefers, staysOnTopic } from "./screen";
 import { readPhotos } from "./vision";
 
@@ -333,6 +333,9 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
   if (!onlyDefers(text) || !staysOnTopic(text, [utterance, ...c.questions, c.service ? itemName(c) : ""].join(" "))) return fallback(c, utterance, about);
   // 묻지 않고 사정만 말했는데 "그건 담당자가 확인해서 알려드려요"로 답하면 엇나감 → 말한 내용을 짚어 받음
   if (!isQuestion(utterance) && /^그건\s/.test(text)) return fallback(c, utterance, about);
+  // "유리 문짝도 바꿔 주세요?"에 "싱크대 문짝 교체는 담당자가 확인해서…" — 고른 품목을 주어로 미루면 엇나감
+  const subject = /^([가-힣 ]{2,16}?)(?:은|는)\s담당자가/.exec(text)?.[1];
+  if (subject && namesPickedItem(c, subject)) return fallback(c, utterance, about);
   const answer = politeAnswer(text, c);
   // Never cut off a sentence or its qualification to fit a Kakao bubble.
   return response.status === "completed" && answer && answer.length <= 220 ? { lead: answer } : fallback(c, utterance, about);
@@ -372,10 +375,13 @@ export async function POST(request: Request) {
   let c = newConversation();
   let userId: string | null = null;
   let firstTurn = true;
+  // AI가 늦어 정해진 답을 쓸 때도 물음인지 사정인지 가려 답하도록 고객 말을 남겨 둠
+  let said = "";
   try {
     const body: SkillRequest = await request.json();
     const value = body.userRequest?.utterance;
     const utterance = typeof value === "string" ? value.trim() : "";
+    said = utterance;
     const id = body.userRequest?.user?.id;
     userId = typeof id === "string" && id.trim() ? id : null;
     const extra = body.action?.clientExtra?.consultation;
@@ -421,6 +427,6 @@ export async function POST(request: Request) {
     return respond(await Promise.race([askAI(utterance, c, apiKey, signal), deadline]), c, userId, firstTurn, started);
   } catch (error) {
     console.error("KAKAO_CHATBOT_ERROR", { reason: error instanceof Error ? error.name : "UnknownError" });
-    return respond(fallback(c), c, userId, firstTurn, started);
+    return respond(fallback(c, said), c, userId, firstTurn, started);
   }
 }

@@ -1,4 +1,5 @@
 import { findService, services } from "@/lib/consultation-services";
+import { MAX_INTAKE_PHOTOS } from "@/lib/intake-photos";
 import { randomUUID } from "node:crypto";
 import { findArea, isItem, newConversation, type Conversation, type Item, type SkillRequest, type Step } from "./conversation";
 import { looksLikePhoneAttempt, readCustomerName, readPhoneNumber } from "./intake";
@@ -127,7 +128,8 @@ function findItem(text: string): { item: Item; label?: string } | null {
 // 동네 이름만 말한 경우(예: 가정동이요) — 가구 부위 같은 말은 빼고, 숫자가 섞인 상세 주소는 받지 않음
 const PLACE_ONLY = /^([가-힣]{1,8}(?:\s[가-힣]{1,8})?(?:동|구|시|군|읍|면|리))(?:이요|요|이에요|예요|입니다|에요|쪽이요|쪽|에 살아요|살아요)?$/;
 const AREA_WITH_DISTRICT = /^[가-힣]{2,8}(?: (?:[가-힣]{1,7}(?:시|구|군|동|읍|면|리)|(?!근처|부근|지역|쪽|인데|가능)[가-힣]{2,3})){1,2}$/;
-const NOT_PLACE = /(?:다리|머리|소리|유리|거리|자리|모서리|몇시|작동|자동|이동|구동|전동|수동|무리|정리|수리|처리|서랍|가구|도구|입구|문구)$/;
+// "아하 그렇군요"·"그러면요"·"친구요"·"혹시요"처럼 동·구·시·군·면·리로 끝나는 흔한 말은 동네 이름이 아님
+const NOT_PLACE = /(?:다리|머리|소리|유리|거리|자리|모서리|몇시|작동|자동|이동|구동|전동|수동|무리|정리|수리|처리|서랍|가구|도구|입구|문구|친구|식구|누구|아이구|어이구|감동|운동|활동|행동|소동|충동|출동|변동|연동|진동|노동|냉동|우리|요리|관리|(?:렇|겠|었|았|했|시|는|좋|많|크|네)군|(?:으|러|다|라|하|되|시|이|리|거|우|추|르|싸|크|게|해|돼|봐|와|줘|니)면|(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두)시)$|(?:^|\s)[가-힣][시리군]$|(?:^|\s)[가-힣](?<![중서동남북])구$/;
 
 export function nextStep(c: Conversation): Step {
   if (c.submitted) return "done";
@@ -284,9 +286,16 @@ function warrantyLine(c: Conversation, rest: string) {
   return rest ? `${known} ${rest}` : `${known} `;
 }
 
+/** "싱크대 문짝 교체"처럼 고객이 이미 고른 품목 이름인지 — 이걸 화제로 "…는 담당자가 확인해서 알려드려요"라고 하면 우리 일을 되묻는 말로 읽힘 */
+export function namesPickedItem(c: Conversation, words: string) {
+  const bare = (value: string) => value.replace(/\s+/g, "").replace(/(?:교체|수리|작업|시공|상담|수선|천갈이)$/, "");
+  return Boolean(c.service && words.trim() && bare(words) === bare(itemName(c)));
+}
+
 export function fallback(c?: Conversation, utterance = "", about = ""): Reply {
   const asking = !utterance || isQuestion(utterance);
-  const named = cleanTopic(about, utterance);
+  const topicWords = cleanTopic(about, utterance);
+  const named = c && namesPickedItem(c, topicWords) ? "" : topicWords;
   if (c?.submitted && !asking) return { lead: AFTER_FILED_NOTE, handoff: true };
   // 고치는 일을 물을 때만 "사진을 보고" — "몇 분이 오세요?" 같은 질문은 사진과 상관없음
   const aboutRepair = /수리|교체|고치|고쳐|리폼|천갈이|보수|시공|작업|되나요|돼요|하나요|가능|도되|도돼/.test(utterance.replace(/\s+/g, ""));
@@ -556,11 +565,13 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
 
   // ── 중간 질문에는 한두 줄로 답하고 흐름은 그대로 ──
   const guide = c.service && c.service !== "other" ? services[c.service] : null;
-  if (!attached && /사진/.test(text) && /여러장|여러개|많이|몇장까지|더보내|추가로/.test(text) && /돼|되|가능|괜찮/.test(text)) {
-    return say("네, 여러 장 보내셔도 돼요. 앨범에서 한 번에 골라도 돼요.");
+  // 접수에 붙는 사진은 MAX_INTAKE_PHOTOS장까지 (웹 접수 폼과 같음)
+  if (!attached && /사진/.test(text) && /몇장까지|몇개까지|최대|제한|몇장보내|몇장올려|몇장까지/.test(text)) return say(`사진은 ${MAX_INTAKE_PHOTOS}장까지 받아요. 앨범에서 한 번에 골라 보내셔도 돼요.`);
+  if (!attached && /사진/.test(text) && /여러장|여러개|많이|더보내|추가로/.test(text) && /돼|되|가능|괜찮/.test(text)) {
+    return say(`네, ${MAX_INTAKE_PHOTOS}장까지 보내셔도 돼요. 앨범에서 한 번에 골라도 돼요.`);
   }
-  if ((/소개(?:로|받아|받고|해줘서|해주셔서|받았)|추천(?:받아|받고|으로|해줘서)/.test(text) || /(?:친구|지인|아는분|이웃|동생|언니|누나|형|엄마|어머니|동료)(?:가|이|분이|께서|한테|에게)?.{0,10}(?:괜찮다|좋다|잘한다|잘해|추천|소개)/.test(text)) && !/[?？]/.test(utterance)) {
-    return say("소개로 찾아 주셔서 감사해요 🙂");
+  if ((/소개(?:로|받아|받고|해줘서|해주셔서|받았)|추천(?:받아|받았|받고|으로|해줘서|해주셔서|해주셨|하더라|해서)/.test(text) || /(?:친구|지인|아는분|이웃|동생|언니|누나|형|엄마|어머니|동료)(?:가|이|분이|께서|한테|에게)?.{0,10}(?:괜찮다|좋다|잘한다|잘해|추천|소개)/.test(text)) && !/[?？]/.test(utterance)) {
+    return say(/추천/.test(text) && !/소개/.test(text) ? "추천받고 찾아 주셔서 감사해요 🙂" : "소개로 찾아 주셔서 감사해요 🙂");
   }
   // "당근에서 보고 연락했어요", "블로그 보고 왔어요"
   if (!/[?？]/.test(utterance) && /(?:블로그|당근|인스타|유튜브|네이버|검색|광고|홈페이지|후기|리뷰|숨고|카페|지도)(?:에서|을|를|글|영상|으로|로)?(?:보고|봤|찾아|찾았|연락|왔)/.test(text)) {
@@ -604,6 +615,9 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // "안쪽 선반이 내려앉았어요", "상부장 문짝이 떨어졌어요"는 장이 떨어진 게 아님
   if ((c.service === "upper" || /상부장|찬장/.test(text)) && !asking && /떨어졌|떨어져버|무너졌|내려앉았|빠져버렸/.test(text) && !/선반|문짝|문이|손잡이|경첩|받침|칸|서랍|조명/.test(text)) {
     return say("많이 놀라셨겠어요. 떨어진 상부장도 함께 볼게요. 남은 상부장은 사용을 멈추고, 장 아래를 피해 주세요.");
+  }
+  if ((c.service === "upper" || /상부장|찬장/.test(text)) && !asking && /벌어졌|벌어져|틈이.{0,4}(?:생겼|커졌|벌어)/.test(text) && !/문짝|문이|문사이|문틈|서랍|선반|상판/.test(text)) {
+    return say("벌어진 곳도 함께 볼게요. 떨어질 수 있으니 상부장 사용을 멈추고, 장 아래를 피해 주세요.");
   }
   if ((c.service === "upper" || /상부장|찬장/.test(text)) && (/떨어질|떨어지려|무너질|쏟아질|내려앉을|빠질것|덜렁|흔들거|헐거|기울/.test(text) || /벽(?:에서|이랑|과|사이)?.{0,6}(?:벌어|틈|들떠|떠있|떨어져)/.test(text))) {
     return say("떨어질 것 같으면 상부장 사용을 멈추고, 장 아래를 피해 주세요.");
@@ -710,6 +724,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/몇시(?:에|쯤)?(?:오|와|방문|도착)|(?:오시는|방문|도착)시간/.test(text) || (asking && /\d{1,2}시(?:이후|넘어서?|이전|전|후|쯤)?(?:에도|에|쯤)?(?:와|오|방문|가능)/.test(text))) return say("방문 시간은 담당자가 연락드릴 때 함께 정해요.");
   if (/몇(?:분|명)/.test(text) && /오시|와주|방문|오나|와요|오세요|나오|작업/.test(text)) return say("오시는 인원은 담당자가 방문 날짜를 정할 때 알려드려요.");
   if (/사장님|대표님|기사님|누가|직원|(?:작업|수리|시공)(?:하시는|하는)분|기술자/.test(text) && /오시|와주|방문|오나|와요|오세요/.test(text)) return say("리스토리 담당자가 직접 찾아가서 보고 고쳐 드려요.");
+  // "여자 혼자 있어도 괜찮을까요?" — 정해 둔 사실(방문 시간은 연락할 때 정함)만 말하고 걱정은 담당자에게
+  if (/(?:여자|여성|엄마|저|나)(?:혼자|만)(?:있|사|살|집)|혼자(?:사는|살아|사는데|있는데|있어도|있을|계셔도|지내)/.test(text) && (asking || /걱정|무서|불안|괜찮/.test(text))) {
+    return say("걱정되시는 부분은 담당자에게 편하게 말씀해 주세요. 방문 시간은 담당자가 연락드릴 때 함께 정해요.");
+  }
   if (/회사이름|업체이름|업체명|상호|회사명|무슨업체|어디업체/.test(text)) return say("리스토리 스튜디오예요. 찾아가서 가구를 고치고 리폼하는 곳이에요.");
   // "작업 사진 찍어서 보내주시나요?"는 사례 링크가 아니라 내 작업 사진을 묻는 말
   if (/(?:작업|시공|완성|전후|끝난|끝나고)사진/.test(text) && /찍어|보내주시나|보내주나|보내주실|남겨주시나/.test(text)) return say("작업 전후 사진이 필요하시면 담당자에게 말씀해 주세요.");
@@ -865,7 +883,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     if (before === "photo") return say(`사진 ${c.photos}장 받았어요. 더 있으면 이어서 보내 주세요.`);
     return say(c.photos > attachedCount ? `추가 사진도 받았어요 (모두 ${c.photos}장).` : `사진 ${c.photos}장 받았어요.`);
   }
-  if (unavailable) return say("괜찮아요. 사진 없이도 상담할 수 있어요.");
+  if (unavailable) return say(/나중|이따|있다가|퇴근|집에가서|들어가서|내일|저녁|주말/.test(text) ? "네, 사진은 편하실 때 이 채팅에 보내 주세요. 그동안 남은 것부터 여쭤볼게요." : "괜찮아요. 사진 없이도 상담할 수 있어요.");
   if (area?.kind === "other") return say(`${area.label}도 거리와 작업 내용을 보고 가능하면 찾아가요.`);
   if (newService && changedFrom === "other" && !labelBefore && c.otherLabel) {
     return say(asking ? `네, ${also(c.otherLabel)} 상담해 드려요.` : `${c.otherLabel}${ro(c.otherLabel)} 적어 둘게요.`);
@@ -882,8 +900,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // "잠깐 애기 좀 보고 올게요", "밥 먹고 올게요"
   if (!/[?？]/.test(utterance) && /(?:보고|하고|먹고|갔다|다녀|씻고|챙기고)(?:좀)?(?:올게요|올께요|올게|오겠습니다|올게용)$/.test(text)) return { lead: "네, 천천히 다녀오세요 🙂", quiet: true };
   // "음.. 알겠어요", "아 네"처럼 앞에 붙은 감탄사와 점은 떼고 봄
-  const bare = text.replace(/[.,~…·]+/g, "").replace(/^(?:(?:[ㅋㅎ]+|음+|아+|어+|오+|그럼|네|넹|넵|예)(?=.))+/, "");
-  if (/^(?:감사(?:합니다|해요)?|고마워요|고맙습니다|네|넵|알겠습니다|알겠어요|알았어요|알겠슴다|알겠심다|알겠음|알겠슴니다|알겠당|넹|넵넵|네네|ㅇㅇ|응|웅|그렇군요|그렇구나|아하|좋아요|좋네요|좋습니다|ㅇㅋ|오케이|ok|okay|ㅋ+|ㅎ+)$/.test(bare)) {
+  const bare = text.replace(/[.,~…·]+/g, "").replace(/^(?:(?:아하|아항|오호|[ㅋㅎ]+|음+|아+|어+|오+|그럼|네|넹|넵|예)(?=.))+/, "");
+  if (/^(?:감사(?:합니다|해요)?|고마워요|고맙습니다|네|넵|알겠습니다|알겠어요|알았어요|알겠슴다|알겠심다|알겠음|알겠슴니다|알겠당|넹|넵넵|네네|ㅇㅇ|응|웅|그렇군요|그렇구나|그렇구나요|그렇네요|그러시군요|그렇겠네요|그렇겠군요|아하|좋아요|좋네요|좋습니다|ㅇㅋ|오케이|ok|okay|ㅋ+|ㅎ+)$/.test(bare)) {
     return { lead: "언제든 편하게 물어보세요 🙂" };
   }
   // 자모·영문만 친 말(예: ㅁㄴㅇㄹ, asdf)에는 아는 척 답하지 않음 — 아래에 지금 할 일을 한 줄로 다시 알려 줌
