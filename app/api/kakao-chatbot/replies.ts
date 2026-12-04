@@ -106,8 +106,13 @@ const plainText = (text: string) => text.replace(/씽크/g, "싱크").replace(/�
 /** 목록에 있는 품목만 (흔한 말·오타 포함) */
 const findKnownItem = (text: string): Item | null => {
   const plain = plainText(text);
-  return findService(plain) ?? ITEM_HINTS.find(([, pattern]) => pattern.test(plain))?.[0] ?? null;
+  const item = findService(plain) ?? ITEM_HINTS.find(([, pattern]) => pattern.test(plain))?.[0] ?? null;
+  // "원목 테이블 상판이 갈라졌어요", "옷장 문짝이 떨어졌어요"는 싱크대가 아니라 그 가구 — 기타 가구로
+  if (item && KITCHEN.has(item) && NON_KITCHEN.test(plain.replace(/\s+/g, "")) && !/싱크대|주방|부엌/.test(plain)) return null;
+  return item;
 };
+const KITCHEN = new Set<Item>(["doors", "upper", "lower", "counter"]);
+const NON_KITCHEN = /식탁|책상|테이블|침대|옷장|장롱|붙박이장|서랍장|신발장|화장대|책장|거실장|tv장|티비장|협탁|현관문|중문/;
 
 function findItem(text: string): { item: Item; label?: string } | null {
   const plain = plainText(text);
@@ -369,6 +374,18 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const fresh = !c.service && !c.photos && !c.noPhoto && !c.area;
   const later = afterFiled(text, utterance, attached, c.submitted, fresh);
   if (later) return later;
+  // "답장이 왜 이렇게 늦어요" — 사과하고 담당자에게 바로 이어 줌
+  if (/(?:답장|답변|답|응답|연락|회신)(?:이|은|가|는)?.{0,6}(?:늦어|늦네|느려|느리|안와|안오)/.test(text) && !/언제|몇시/.test(text)) {
+    return { lead: "기다리게 해서 죄송해요.", handoff: true };
+  }
+  // "그냥 다른 데 알아볼게요" — 붙잡지 않음
+  if (!c.submitted && /다른(?:데|곳|업체)(?:를|도|에서|좀)?(?:알아볼|알아보|찾아볼|해볼|할게|갈게)/.test(text)) {
+    return { lead: "네, 비교해 보시고 편하실 때 다시 말 걸어 주세요 🙂", quiet: true };
+  }
+  // "이 채팅 계속 열어둬야 해요?"
+  if (/(?:채팅|창|카톡|대화)(?:방|창)?(?:을|은)?(?:계속)?(?:열어|켜|띄워)(?:둬|놔|두어|놓아)|(?:채팅|창|대화)(?:방|창)?(?:을|은)?(?:닫아도|나가도|꺼도)/.test(text)) {
+    return { lead: c.submitted ? `창을 닫으셔도 돼요. 담당자가 ${CONTACT_WITHIN} 남겨 주신 번호로 연락드려요.` : "창을 닫으셔도 돼요. 번호까지 남겨 주시면 담당자가 연락드려요." };
+  }
   // 그만두겠다는 말에는 붙잡지 않고 언제든 다시 이어갈 수 있다고만 함 (번호까지 남긴 뒤라면 취소는 담당자가 도움)
   if (/^(?:그냥|일단|음|아|그럼|그러면|저는|전)?(?:안할래요|안할게요|안할께요|안해요|안할래|됐어요|됐습니다|그만|그만할게요|그만할래요|그만둘게요|취소|취소할게요|취소해주세요|(?:상담|접수|예약|신청)(?:은|을|도|좀)?취소(?:할게요|할께요|할래요|해주세요|해줘요|요|하고싶어요|하겠습니다)?|필요없어요|안해도돼요|다음에할게요|나중에할게요|나중에다시할게요|생각해볼게요|생각좀해볼게요|좀더생각해볼게요)$/.test(text)) {
     if (c.submitted) return { lead: "접수 취소는 담당자가 바로 도와드려요.", handoff: true };
@@ -445,10 +462,13 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const parts = utterance.split(/이랑|랑|하고|그리고|및|,|\/|(?<=[가-힣])[와과]\s|(?<=[었았했])고\s/);
   const partName = (part: string) => FURNITURE.exec(plainText(part).replace(/\s+/g, ""))?.[1] ?? (findKnownItem(part) ? itemLabel(findKnownItem(part) as Item) : null);
   // 품목을 정한 뒤 "식탁하고 의자 6개요"처럼 가구를 더 말해도 받아 둠 (지금 품목과 같은 이름은 뺌)
-  const alsoItems = !c.submitted && (found || (c.service && !asking)) ? [...new Set((found ? parts.slice(1) : parts).map(partName)
+  // 품목을 정한 뒤에는 "식탁도", "의자랑"처럼 더한다는 말이 있을 때만 다른 가구로 받음 ("가죽 소파 색 바꾸고 싶어요"의 소파는 고칠 대상)
+  const adds = /도|랑|하고|그리고|같이|함께|및|,/.test(text);
+  const alsoItems = !c.submitted && (found || (c.service && !asking && adds)) ? [...new Set((found ? parts.slice(1) : parts).map(partName)
     .filter((name): name is string => typeof name === "string" && name !== (found ? found.label : c.otherLabel) && !(c.service && (itemName(c).includes(name) || OWN_WORD[c.service]?.test(name)))
       // 상부장·하부장의 선반은 장의 한 부분
-      && !(name === "선반" && (c.service === "upper" || c.service === "lower" || c.service === "doors"))))] : [];
+      && !(name === "선반" && (c.service === "upper" || c.service === "lower" || c.service === "doors"))
+      && !(c.service === "leather" && new RegExp(`가죽\\s?${name}`).test(utterance))))] : [];
   const newService = Boolean(found && (found.item !== c.service || (found.label ?? null) !== c.otherLabel));
   // "상부장 안에 그릇이 많은데 괜찮을까요"처럼 지금 품목 이름이 든 걱정·질문은 카드만 다시 띄우지 않고 답함
   const repeatWithWorry = Boolean(found && !newService && /괜찮|어떻|어떡|해야|할까|인데|는데|된대|되나/.test(text));
@@ -550,7 +570,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/부가세|vat/.test(text)) return say("안내해 드리는 금액은 부가세 별도예요. 결제 방법은 담당자가 견적과 함께 알려드려요.");
   if (/계약금|예약금|선금|선결제|선입금|착수금/.test(text)) return say("계약금 같은 결제 조건은 담당자가 견적과 함께 알려드려요.");
   if (/결제|카드(?:로|도|되|돼|가능|사용|결제)|현금영수증|계좌|이체|할부|세금계산서|영수증/.test(text)) return say("결제 방법과 영수증은 담당자가 견적과 함께 알려드려요.");
-  if (/할인|이벤트|쿠폰|프로모션|혜택|사은품|적립/.test(text)) return say("할인이나 혜택은 담당자가 견적과 함께 알려드려요.");
+  if (/할인|이벤트|쿠폰|프로모션|혜택|사은품|적립|협상|네고|에누리|깎/.test(text)) return say("할인이나 금액 조정은 담당자가 견적과 함께 알려드려요.");
   if (/주차/.test(text)) return say("주차 등록이 필요한 곳이면 방문 날짜를 정할 때 담당자에게 알려 주세요.");
   if (/관리실|관리사무소|이웃(?:동의|에게|한테|들)|동의서|입주민/.test(text)) {
     return say("관리실 신고나 이웃 동의가 필요한지는 아파트마다 달라요. 관리실에 한 번 확인해 보시면 정확해요.");
