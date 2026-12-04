@@ -352,7 +352,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const text = utterance.replace(/\s+/g, "").replace(/[.!?~。！？]+$/, "").toLowerCase();
   const blocks = [body.intent?.name, body.userRequest?.block?.name];
 
-  if (restartCommands.has(text) || blocks.includes("웰컴 블록")) {
+  if (restartCommands.has(text) || /^(?:처음부터|처음으로)(?:다시)?(?:할게요|할께요|할래요|해요|해주세요|시작|시작할게요|갈게요)?$|^다시(?:처음부터|시작)(?:할게요|할께요|할래요|해요|해주세요)?$/.test(text) || blocks.includes("웰컴 블록")) {
     Object.assign(c, newConversation());
     return {};
   }
@@ -412,7 +412,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/지역(?:을)?바꿀|지역변경|지역잘못/.test(text)) return applyPick("edit:area", c);
   if (/사진(?:을)?(?:더|추가)/.test(text) && !attached) return applyPick("photo:more", c);
   // "사진 보낼게요"는 보내는 방법을 바로 알려 줌
-  if (!attached && /^사진(?:을|은|도)?(?:지금|바로|곧)?(?:보낼게요|보낼께요|보낼게|보낼래요|보낼거예요|보내드릴게요|보내드릴께요|올릴게요|올려드릴게요|첨부할게요|보내려고요)$/.test(text)) {
+  if (!attached && /^(?:네|넵|예|그럼|아|좋아요|알겠어요|오케이|ㅇㅋ|ㅇㅇ)?사진(?:을|은|도)?(?:지금|바로|곧)?(?:보낼게요|보낼께요|보낼게|보낼래요|보낼거예요|보내드릴게요|보내드릴께요|올릴게요|올려드릴게요|첨부할게요|보내려고요)$/.test(text)) {
     return applyPick(c.service ? "photo:more" : "photo:first", c);
   }
   if (/^사진(?:부터|먼저)(?:보낼게요|보낼께요|보낼게|보내도되나요)?$/.test(text)) return applyPick("photo:first", c);
@@ -553,6 +553,9 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say("아니요, 번호는 상담 연락과 방문 일정 안내에만 써요.");
   }
   // 상부장이 떨어질 것 같다는 말에는 안전 안내부터 (SYSTEM_PROMPT의 안전 문장과 같음)
+  if ((c.service === "upper" || /상부장|찬장/.test(text)) && !asking && /떨어졌|떨어져버|무너졌|내려앉았|빠져버렸/.test(text)) {
+    return say("많이 놀라셨겠어요. 떨어진 상부장도 함께 볼게요. 남은 상부장은 사용을 멈추고, 장 아래를 피해 주세요.");
+  }
   if ((c.service === "upper" || /상부장|찬장/.test(text)) && /떨어질|떨어지려|무너질|쏟아질|내려앉을|빠질것|덜렁|흔들거|헐거|기울/.test(text)) {
     return say("떨어질 것 같으면 상부장 사용을 멈추고, 장 아래를 피해 주세요.");
   }
@@ -592,17 +595,17 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/이시간|밤|새벽|늦게|주말|휴일|일요일/.test(text) && /답장|답변|답이|답해|답을|대답/.test(text)) {
     return say(`네, 리사는 언제든 바로 답해요. 담당자는 접수를 마치면 ${CONTACT_WITHIN} 연락드려요.`);
   }
-  if (!c.submitted && !asking && /상의|생각해보|생각좀|고민해보|고민좀|알아보고|다시연락|연락드릴게|(?:나중|다음)에(?:할게|연락|다시|올게)/.test(text)) {
+  if (!c.submitted && !asking && (/상의|생각해보|생각좀|고민해보|고민좀|알아보고|다시연락|연락드릴게|(?:나중|다음)에(?:할게|연락|다시|올게)/.test(text) || (/고민(?:되|이네|이에요|이야|중)|생각중/.test(text) && !/색|자재|디자인|어떤|뭘로|무엇/.test(text)))) {
     return say("네, 천천히 정하시고 편하실 때 이 채팅에 다시 말씀해 주세요 🙂");
   }
-  if (/몇시까지|몇시부터|운영시간|영업시간|저녁에도|밤에도|야간|늦게도|새벽/.test(text)) {
+  if (/몇시까지|몇시부터|운영시간|영업시간|저녁에도|밤에도|야간|늦게도|새벽/.test(text) || (/(?:주말|휴일|공휴일|토요일|일요일|명절)(?:에도|도|에)/.test(text) && /상담|문의|채팅|카톡|톡|답/.test(text) && !/방문|작업|시공|공사|오시|와주|출장/.test(text))) {
     return say("상담은 이 채팅에 언제든 남기실 수 있어요. 작업 시간대는 방문 날짜를 정할 때 담당자와 맞춰요.");
   }
   if ((asking || /수있어요|수있나/.test(text)) && /바로(?:쓸|사용|써도)|언제부터(?:쓸|사용|써|앉)|앉(?:을수|아도|으면)|사용(?:해도|가능한|할수있)|굳(?:는|어|을)|건조|마르(?:는|면)/.test(text)) {
     return say("작업 뒤 바로 쓸 수 있는지는 작업 내용에 따라 달라요. 담당자가 작업 전에 알려드려요.");
   }
   // "견적"이 들어가도 금액이 아니라 조건을 묻는 말 — 아래 비용 답보다 먼저
-  if (/견적만|상담만|견적(?:받고|보고|만받고)(?:안|결정|생각)|견적(?:받으면|받고|보고)(?:꼭|무조건|반드시)|부담없이/.test(text)) return say("네, 견적을 보시고 진행할지 정하시면 돼요.");
+  if (/견적만|상담만|견적(?:받고|보고|만받고)(?:안|결정|생각)|견적(?:받으면|받고|보고)(?:꼭|무조건|반드시|바로)|계약(?:을)?(?:바로|꼭|무조건|반드시)?(?:해야|하는거|안해도|안하면)|부담없이/.test(text)) return say("네, 견적을 보시고 진행할지 정하시면 돼요.");
   if (/다른(?:데|곳|업체)(?:서|에서)?.{0,6}견적|견적(?:을)?비교|다른(?:데|곳|업체)(?:는|은|에서는|서는)?.{0,8}(?:\d+만|원|싸|비싸|라던데|라고|하던데)/.test(text)) return say("다른 곳 견적이 있으면 이 채팅에 보내 주세요. 담당자가 보고 리스토리 견적을 알려드려요.");
   if ((/견적(?:이|은|받는데|나오는데|받으려면)?(?:얼마나|언제|며칠)/.test(text) || /견적(?:을|은|이)?(?:오늘|바로|당일|빨리)|(?:오늘|바로|당일)(?:안에|중에|중)?견적/.test(text)) && !/유효|까지/.test(text)) return say(`사진과 번호를 남겨 주시면 담당자가 ${CONTACT_WITHIN} 연락드려 예상 비용을 알려드려요.`);
   if (/대신|대리|(?:엄마|부모님|어머니|아버지|시댁|친정)(?:집|댁)/.test(text) && /상담|문의|신청|접수|해도/.test(text)) return say("네, 대신 상담하셔도 돼요.");
@@ -706,8 +709,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say("부분 교체는 색 차이가 날 수 있어요. 기존 색과 광택에 가장 가까운 자재를 찾아 비교해 드려요.");
   }
   // "의자 4개요"처럼 수량만 알려 주면 받아 둠 (고객이 쓴 말은 접수 메모에 남음) — AI가 "가능해요"로 확답하지 않게 정해진 답으로
-  const count = /(\d{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s?(?:개|짝|세트|조|칸|쪽)/.exec(utterance);
-  if (count && !c.submitted && !/[?？]|나요|까요|되요|돼요|얼마/.test(text)) {
+  const count = /(\d{1,2}|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s?(?:개|짝|세트|조|칸|쪽)(?!으로|에|이\s?(?:기울|내려|처지|꺼))/.exec(utterance);
+  if (count && !/^한\s?쪽/.test(count[0]) && !c.submitted && !/[?？]/.test(utterance) && !/나요|까요|얼마|(?<!정)도(?:되|돼)|가능/.test(text)) {
     const unit = count[0].slice(count[1].length).trim();
     return say(`네, ${/\d/.test(count[1]) ? count[1] + unit : `${count[1]} ${unit}`} 모두 함께 봐 드릴게요. 수량은 담당자에게 전해 둘게요.`);
   }
@@ -721,7 +724,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say(asked ? "번호를 보내 주시면 담당자가 전화드릴게요." : "네, 담당자가 전화로 안내해 드릴게요. 번호는 마지막 단계에서 받아요.");
   }
   // 보증 내용은 오픈빌더 '제품 보증기간' 블록에 사장님이 적어 둔 것과 같게
-  if (/(?:^|[^a-z])a\/?s(?:$|[^a-z])|애프터|보증|무상수리|사후관리|(?<!직접|같이|그냥|우리가|제가|내가)하자(?!는데|고|길래|면서|해서|니까|던데)|문제가?생기면|고장나면|다시(?:고장|처지|떨어)/.test(text)) {
+  if (/(?:^|[^a-z])a\/?s(?:$|[^a-z])|애프터|보증|무상수리|사후관리|(?<!직접|같이|그냥|우리가|제가|내가)하자(?!는데|고|길래|면서|해서|니까|던데)|문제가?생기면|고장나면|다시(?:안)?(?:고장|처지|처져|떨어|꺼지|꺼져)|또(?:처지|처져|꺼지|꺼져|떨어)/.test(text)) {
     return say("상부장 처짐 수리는 3년, PET 문짝은 물에 불어 부푸는 문제를 3년 보증해요. 다른 작업은 담당자가 견적과 함께 안내해 드려요.");
   }
   if (/주소|전화번호|연락처/.test(text)) {
