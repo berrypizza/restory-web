@@ -100,6 +100,8 @@ const ITEM_HINTS: readonly [Item, RegExp][] = [
 // 목록에 없는 가구 — 기타 가구로 받고 이름만 남김
 const FURNITURE = /(냉장고장|식탁의자|식탁|책상|테이블|침대|옷장|장롱|붙박이장|서랍장|신발장|수납장|화장대|책장|선반|거실장|tv장|티비장|협탁|의자|소파|현관문|중문|문짝)/;
 
+/** 품목마다 고객이 그 품목을 가리킬 때 쓰는 말 */
+const OWN_WORD: Partial<Record<Item, RegExp>> = { upper: /상부장/, lower: /하부장|밑판/, counter: /상판/, sofa: /소파/, chairs: /의자/, leather: /가죽/ };
 const plainText = (text: string) => text.replace(/씽크/g, "싱크").replace(/쇼파/g, "소파").replace(/금(?:이)?(?:갔|감|가)/g, "금이");
 /** 목록에 있는 품목만 (흔한 말·오타 포함) */
 const findKnownItem = (text: string): Item | null => {
@@ -342,7 +344,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/같은말|같은답|자꾸.*(?:물어|물으|반복)|말이자꾸|다시묻|답변.*반복|반복.*(?:답변|질문)/.test(text)) {
     return { lead: "번거롭게 해서 죄송해요.", handoff: true };
   }
-  if (/^(?:상담직원|상담원|상담사|담당자|직원|사람)$|(?:상담직원|상담원|상담사|담당자|사람|직원)(?:에게|한테|이랑|과|와)?(?:직접)?(?:문의|연결|상담|채팅|통화|얘기|대화|바꿔)/.test(text)) {
+  if (/^(?:상담직원|상담원|상담사|담당자|직원|사람)$|(?:상담직원|상담원|상담사|담당자|사람|직원)(?:에게|한테|이랑|과|와)?(?:직접)?(?:문의|연결|상담|채팅|통화|얘기|대화|바꿔|말하|말할|말씀|이야기)/.test(text)) {
     return { handoff: true };
   }
   const fresh = !c.service && !c.photos && !c.noPhoto && !c.area;
@@ -403,7 +405,12 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // ("식탁도 되나요?"처럼 정한 뒤 묻는 말은 질문으로 답함)
   // 품목을 정한 뒤 다른 품목을 말하면 바꿈 — 단 "상부장도 되나요?"처럼 묻는 말은 질문으로 답함
   const asking = /[?？]|나요|까요|되요|돼요|가능|도(?:되|돼|봐|해)/.test(text);
-  const known = asking ? null : findKnownItem(text);
+  const instead = /말고|아니고|아니라|대신/.test(text);
+  // "상부장 말고 하부장이요"는 뒤에 말한 품목으로
+  const spotted = asking ? null : findKnownItem(instead ? text.split(/말고|아니고|아니라|대신/).pop() ?? text : text);
+  // "상부장 문이 저절로 열려요"처럼 지금 품목 이름이 들어간 증상 말은 품목을 바꾸지 않음 ("상부장 말고 하부장이요"는 바꿈)
+  const ownWord = c.service ? OWN_WORD[c.service] : undefined;
+  const known = spotted && c.service && spotted !== c.service && ownWord?.test(text) && !instead && !/바꿔|바꿀/.test(text) ? null : spotted;
   // '기타 가구'를 고른 뒤 "식탁 다리가 흔들려요"처럼 가구 이름을 말하면 그 이름으로 받음 (함께 볼 다른 가구로 보지 않음)
   const namedOther = c.service === "other" && !c.otherLabel && !findKnownItem(text) ? FURNITURE.exec(plainText(text))?.[1] : undefined;
   const found: { item: Item; label?: string } | null = c.submitted ? null : !c.service ? findItem(text)
@@ -499,6 +506,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   // "견적"이 들어가도 금액이 아니라 조건을 묻는 말 — 아래 비용 답보다 먼저
   if (/견적만|상담만|견적(?:받고|보고|만받고)(?:안|결정|생각)|견적(?:받으면|받고|보고)(?:꼭|무조건|반드시)|부담없이/.test(text)) return say("네, 견적을 보시고 진행할지 정하시면 돼요.");
   if (/다른(?:데|곳|업체)(?:서|에서)?.{0,6}견적|견적(?:을)?비교/.test(text)) return say("다른 곳 견적이 있으면 이 채팅에 보내 주세요. 담당자가 보고 리스토리 견적을 알려드려요.");
+  if (/견적(?:이|은|받는데|나오는데|받으려면)?(?:얼마나|언제|며칠)/.test(text) && !/유효|까지/.test(text)) return say(`사진과 번호를 남겨 주시면 담당자가 ${CONTACT_WITHIN} 연락드려 예상 비용을 알려드려요.`);
+  if (/대신|대리|(?:엄마|부모님|어머니|아버지|시댁|친정)(?:집|댁)/.test(text) && /상담|문의|신청|접수|해도/.test(text)) return say("네, 대신 상담하셔도 돼요.");
+  if (/번호로?전화하면|전화(?:하면|받는|받아)?누가|누가받/.test(text)) return say(`${PHONE_NUMBER}로 전화하시면 리스토리 담당자가 받아요.`);
+  if (!asking && /물이?(?:계속)?(?:새|샌|차|고여)|누수/.test(text)) return say("물 새는 곳도 함께 볼게요. 새는 곳이 보이게 사진을 찍어 주세요.");
   if (/유효기간|견적.{0,4}(?:언제까지|기한)/.test(text)) return say("견적 유효기간은 담당자가 견적과 함께 알려드려요.");
   if (/견적서|견적(?:을)?(?:문서|서류|메일|이메일|따로)/.test(text)) return say("견적서가 필요하시면 담당자에게 말씀해 주세요. 견적과 함께 안내해 드려요.");
   if (/실측|치수(?:를)?(?:재|측정)|와서(?:봐|보|재)|직접(?:와|봐|보)|방문해서(?:봐|보|재)/.test(text)) {
