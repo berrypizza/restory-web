@@ -106,7 +106,8 @@ function isRecent(value: unknown): value is Conversation {
 
 // 서버가 여러 대라 메모리만으로는 다음 메시지에서 상태를 잃을 수 있음 → DB에도 짧게 보관.
 // 테이블이 아직 없거나 DB가 느리면 조용히 메모리·버튼 상태로만 이어감.
-const DB_TIMEOUT_MS = 700;
+// 함수는 미국(iad1), DB는 한국 쪽이라 새 서버의 첫 연결은 700ms를 넘기기도 함 → 넉넉히 기다림 (AI는 남은 시간만 씀)
+const DB_TIMEOUT_MS = 2000;
 const sessionKey = (userId: string) => createHash("sha256").update(`restory-kakao:${userId}`).digest("hex");
 
 function database() {

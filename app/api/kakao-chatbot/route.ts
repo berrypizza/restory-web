@@ -17,6 +17,8 @@ const INTAKE_FAILED_TEXT = "접수 중 문제가 생겼어요. 카톡으로 바�
 
 // 카카오는 5초 안에 답이 없으면 실패로 봄 — AI 답변은 3초까지만 기다리고 정해진 답으로 넘어감
 const AI_RESPONSE_TIMEOUT_MS = 3000;
+/** 요청을 받은 뒤 답을 보낼 때까지 쓸 수 있는 시간 (카카오 제한 5초에서 오가는 시간을 뺌) */
+const REPLY_BUDGET_MS = 4300;
 // 인사 카드 사진은 2:1 배너 — 1:1 사진이면 카카오가 버튼을 가로 2개(각 8자)로 줄여 "📷 사진부터…"처럼 잘림
 const COUNSELOR_PHOTO = {
   imageUrl: new URL("/images/ritori-counselor-wide.jpg", SITE_URL).href,
@@ -317,6 +319,7 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
 }
 
 export async function POST(request: Request) {
+  const started = Date.now();
   let c = newConversation();
   let userId: string | null = null;
   let firstTurn = true;
@@ -361,7 +364,8 @@ export async function POST(request: Request) {
     if (direct) return respond(direct, c, userId, firstTurn);
     if (!apiKey) return respond(fallback(c, utterance), c, userId, firstTurn);
 
-    const signal = AbortSignal.timeout(AI_RESPONSE_TIMEOUT_MS);
+    // 카카오는 5초 안에 답을 받아야 함 — 상태를 불러오느라 쓴 시간을 빼고 AI에 남은 시간만 줌
+    const signal = AbortSignal.timeout(Math.max(1200, Math.min(AI_RESPONSE_TIMEOUT_MS, REPLY_BUDGET_MS - (Date.now() - started))));
     const deadline = new Promise<never>((_, reject) => {
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
     });

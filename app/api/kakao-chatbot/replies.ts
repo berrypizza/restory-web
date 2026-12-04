@@ -91,7 +91,7 @@ const ITEM_HINTS: readonly [Item, RegExp][] = [
   ["counter", /(?:상판|대리석|인조대리석|세라믹).*(?:금이|크랙|균열|갈라|깨|파손)/],
   ["doors", /(?:싱크대|상부장|하부장|주방)(?:의)?문(?!의)/],
   ["upper", /상부장|싱크대(?:위|윗)장/],
-  ["lower", /하부장|싱크대.*(?:밑|바닥).*(?:썩|불어|물)/],
+  ["lower", /하부장|싱크대.*(?:밑|바닥).*(?:썩|불어|물)|밑판.*(?:썩|불어|부풀|물먹|곰팡|젖)/],
   ["chairs", /의자.*(?:천|가죽|시트|방석|찢|벗겨|해[졌지]|닳)|가죽의자/],
   ["sofa", /소파.*(?:꺼|내려앉|주저앉|푹|가라앉)/],
   // 버튼 이름 "가죽 수선"을 직접 치거나 "가죽 소파가 벗겨졌어요"처럼 가죽이 먼저 나오는 말
@@ -396,7 +396,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     c.photos = 1;
     consumed = true;
   }
-  const unavailable = !attached && !c.submitted && /사진.{0,8}(?:없|못|어려|나중|이따|힘들)/.test(text);
+  // "사진은 이따 보낼게요", "지금 바빠서 나중에 사진 보낼게요" 모두 사진 없이 이어 감 (사진은 나중에 보내도 됨)
+  const unavailable = !attached && !c.submitted && /사진.{0,8}(?:없|못|어려|나중|이따|힘들)|(?:나중에|이따|있다가|퇴근하고|집에가서).{0,4}사진/.test(text);
   if (unavailable) {
     c.noPhoto = true;
     consumed = true;
@@ -408,7 +409,9 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const asking = /[?？]|나요|까요|되요|돼요|가능|도(?:되|돼|봐|해)/.test(text);
   const instead = /말고|아니고|아니라|대신/.test(text);
   // "상부장 말고 하부장이요"는 뒤에 말한 품목으로
-  const spotted = asking ? null : findKnownItem(instead ? text.split(/말고|아니고|아니라|대신/).pop() ?? text : text);
+  const spokenPart = instead ? text.split(/말고|아니고|아니라|대신/).pop() ?? text : text;
+  const spotted = asking ? null : findKnownItem(spokenPart)
+    ?? (instead ? (Object.entries(OWN_WORD) as [Item, RegExp][]).find(([, word]) => word.test(spokenPart))?.[0] ?? null : null);
   // "상부장 문이 저절로 열려요"처럼 지금 품목 이름이 들어간 증상 말은 품목을 바꾸지 않음 ("상부장 말고 하부장이요"는 바꿈)
   const ownWord = c.service ? OWN_WORD[c.service] : undefined;
   const known = spotted && c.service && spotted !== c.service && ownWord?.test(text) && !instead && !/바꿔|바꿀/.test(text) ? null : spotted;
@@ -466,8 +469,23 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
 
   // ── 중간 질문에는 한두 줄로 답하고 흐름은 그대로 ──
   const guide = c.service && c.service !== "other" ? services[c.service] : null;
+  // 번호를 어디에 쓰는지 — 3/3 카드의 동의 문구와 같은 사실만 말함
+  if (/개인정보/.test(text) || (/광고|스팸|마케팅|홍보/.test(text) && /(?:문자|전화|연락|메시지|카톡|광고)(?:가|이|도)?(?:와|오|올|보내|받)/.test(text))) {
+    return say("아니요, 번호는 상담 연락과 방문 일정 안내에만 써요.");
+  }
+  // 상부장이 떨어질 것 같다는 말에는 안전 안내부터 (SYSTEM_PROMPT의 안전 문장과 같음)
+  if ((c.service === "upper" || /상부장|찬장/.test(text)) && /떨어질|떨어지려|무너질|쏟아질|내려앉을|빠질것/.test(text)) {
+    return say("떨어질 것 같으면 상부장 사용을 멈추고, 장 아래를 피해 주세요.");
+  }
+  // "버리고 새로 살까 고민이에요" — 고쳐 쓰는 비용을 먼저 알려 준다는 사실만 말함
+  if (/새로(?:살|사|구매|장만)|버리고|버릴까|버려야/.test(text) && /고민|나을|낫|어떨|어때|할까|해야/.test(text)) {
+    return say("사진을 보내 주시면 고쳐 쓰는 비용을 담당자가 알려드려요. 새로 사는 것과 비교해 보고 정하셔도 돼요.");
+  }
+  if (/(?:담당자|기사|직원|상담사|사장)(?:님)?(?:의|분)?(?:이름|성함)/.test(text)) {
+    return say("담당자 이름은 연락드릴 때 함께 알려드려요.");
+  }
   // 사이트에 적힌 사실(상호·사무실 지역·부가세 별도·사례 페이지)만 말하고, 정해 두지 않은 조건은 지어내지 않고 담당자에게 넘김
-  if (/매장|쇼룸|전시장|공방|사무실|오프라인|가게(?:가|는|위치|어디)|(?:가서|찾아가서)(?:상담|볼수|보고)/.test(text)) {
+  if (/매장|쇼룸|전시장|공방|사무실(?!의자|책상|가구|소파|테이블|용)|오프라인|가게(?:가|는|위치|어디)|(?:가서|찾아가서)(?:상담|볼수|보고)/.test(text)) {
     return say("리스토리는 고객님 댁으로 찾아가서 직접 보고 고쳐 드려요. 사무실은 인천 서구에 있고, 상담은 이 채팅에서 바로 할 수 있어요.");
   }
   if (/부가세|vat/.test(text)) return say("안내해 드리는 금액은 부가세 별도예요. 결제 방법은 담당자가 견적과 함께 알려드려요.");
@@ -553,6 +571,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   // "견적 받고 며칠 안에 작업해요?"는 걸리는 시간이 아니라 언제 하느냐는 말
   if (!/앉|쓸수|써도|사용/.test(text) && /며칠(?:안에|뒤|후|내로|이내|있다가)|언제(?:쯤)?(?:작업|시공|공사)(?:해|하|가능|돼|되|들어)|얼마나기다/.test(text)) return say("작업 날짜는 담당자가 연락드릴 때 함께 정해요.");
+  // "얼마나 오래가요?"는 비용·시간 질문이 아니라 보증 이야기로
+  if (!/걸려|걸리|기다/.test(text) && /(?:얼마나|몇년)(?:오래)?(?:가요|가나요|쓸|써|사용|버티)|수명|내구성|오래(?:가|쓸|써|버티|사용)/.test(text)) {
+    return say("상부장 처짐 수리는 3년, PET 문짝은 물에 불어 부푸는 문제를 3년 보증해요. 얼마나 오래 쓰실 수 있는지는 담당자가 자재와 함께 안내해 드려요.");
+  }
   // "얼마나 걸려요"가 비용 질문으로 잡히지 않도록 시간 질문을 먼저 봄
   if (/소요시간|얼마나걸|몇시간|시간이얼마|작업시간|시공시간|며칠|오래걸|(?:작업|시공|공사)기간/.test(text)) {
     return say(`작업 시간은 수리 범위에 따라 달라요. 담당자가 ${c.noPhoto ? "확인하고" : "사진을 보고"} 방문 전에 알려드려요.`);
@@ -643,7 +665,9 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (consumed || alsoItems.length) return say();
 
   if (greetings.has(text) || !text) return {};
-  if (/^(?:감사(?:합니다|해요)?|고마워요|고맙습니다|네|넵|알겠습니다|알겠어요|ㅇㅋ|오케이|ok|okay|ㅋ+|ㅎ+)$/.test(text)) {
+  // "음.. 알겠어요", "아 네"처럼 앞에 붙은 감탄사와 점은 떼고 봄
+  const bare = text.replace(/[.,~…·]+/g, "").replace(/^(?:음+|아+|어+|오+|그럼|네)(?=.)/, "");
+  if (/^(?:감사(?:합니다|해요)?|고마워요|고맙습니다|네|넵|알겠습니다|알겠어요|알았어요|그렇군요|그렇구나|아하|ㅇㅋ|오케이|ok|okay|ㅋ+|ㅎ+)$/.test(bare)) {
     return { lead: "언제든 편하게 물어보세요 🙂" };
   }
   // 자모·영문만 친 말(예: ㅁㄴㅇㄹ, asdf)에는 아는 척 답하지 않음 — 아래에 지금 할 일을 한 줄로 다시 알려 줌
