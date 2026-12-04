@@ -304,7 +304,8 @@ const AFTER_FILED_NOTE = "접수 뒤에 더하실 말씀은 담당자 채팅에 
  */
 function afterFiled(text: string, utterance: string, attached: boolean, filed: boolean, fresh: boolean): Reply | null {
   const contactWhen = (/언제|몇시|몇분|얼마나|금방|아직|기다/.test(text) && /연락|전화|답장|답변|회신|답(?:이|은)?(?:와|오|주)/.test(text) && !/하면|해도|드리면|걸면/.test(text))
-    || /(?:연락|전화|답장|회신)(?:이|은|가|는)?(?:안와|안오|없|못받)/.test(text);
+    || /(?:연락|전화|답장|회신)(?:이|은|가|는)?(?:안와|안오|없|못받)/.test(text)
+    || /(?:오늘|바로|빨리)(?:안에|중에|중|내로)?(?:연락|전화|답장|회신)(?:가능|되|돼|올까|오나|주시나|주실수|줄수|와요|받을수|받을까)/.test(text);
   if (!filed && !fresh) return contactWhen ? { lead: `접수를 마치면 담당자가 ${CONTACT_WITHIN} 연락드려요.` } : null;
   if (filed && (attached || /사진.{0,4}(?:더|추가|보낼|보내|올릴|올려|첨부)|사진(?:을|도)?다시/.test(text))) {
     return { lead: "접수 뒤 사진은 담당자 채팅으로 보내 주세요. 바로 볼 수 있어요.", handoff: true };
@@ -351,7 +352,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const later = afterFiled(text, utterance, attached, c.submitted, fresh);
   if (later) return later;
   // 그만두겠다는 말에는 붙잡지 않고 언제든 다시 이어갈 수 있다고만 함 (번호까지 남긴 뒤라면 취소는 담당자가 도움)
-  if (/^(?:안할래요|안할게요|안할께요|안해요|안할래|됐어요|됐습니다|그만|그만할게요|그만할래요|그만둘게요|취소|취소할게요|취소해주세요|(?:상담|접수|예약|신청)(?:은|을|도|좀)?취소(?:할게요|할께요|할래요|해주세요|해줘요|요|하고싶어요|하겠습니다)?|필요없어요|안해도돼요|다음에할게요|나중에할게요|나중에다시할게요|생각해볼게요|생각좀해볼게요|좀더생각해볼게요)$/.test(text)) {
+  if (/^(?:그냥|일단|음|아|그럼|그러면|저는|전)?(?:안할래요|안할게요|안할께요|안해요|안할래|됐어요|됐습니다|그만|그만할게요|그만할래요|그만둘게요|취소|취소할게요|취소해주세요|(?:상담|접수|예약|신청)(?:은|을|도|좀)?취소(?:할게요|할께요|할래요|해주세요|해줘요|요|하고싶어요|하겠습니다)?|필요없어요|안해도돼요|다음에할게요|나중에할게요|나중에다시할게요|생각해볼게요|생각좀해볼게요|좀더생각해볼게요)$/.test(text)) {
     if (c.submitted) return { lead: "접수 취소는 담당자가 바로 도와드려요.", handoff: true };
     return { lead: "알겠어요. 다시 필요하실 때 언제든 말 걸어 주세요 🙂", quiet: true };
   }
@@ -419,10 +420,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const changedFrom = c.service;
   // "의자랑 소파 둘 다요"처럼 여러 가구를 말하면 첫 가구로 진행하고 나머지도 받았다고 알려 줌 (고객이 쓴 말은 접수 메모에 남음)
   const parts = utterance.split(/이랑|랑|하고|그리고|및|,|\/|(?<=[가-힣])[와과]\s|(?<=[었았했])고\s/);
-  const partName = (part: string) => FURNITURE.exec(plainText(part))?.[1] ?? (findKnownItem(part) ? itemLabel(findKnownItem(part) as Item) : null);
+  const partName = (part: string) => FURNITURE.exec(plainText(part).replace(/\s+/g, ""))?.[1] ?? (findKnownItem(part) ? itemLabel(findKnownItem(part) as Item) : null);
   // 품목을 정한 뒤 "식탁하고 의자 6개요"처럼 가구를 더 말해도 받아 둠 (지금 품목과 같은 이름은 뺌)
   const alsoItems = !c.submitted && (found || (c.service && !asking)) ? [...new Set((found ? parts.slice(1) : parts).map(partName)
-    .filter((name): name is string => typeof name === "string" && name !== (found ? found.label : c.otherLabel) && !(c.service && itemName(c).includes(name))))] : [];
+    .filter((name): name is string => typeof name === "string" && name !== (found ? found.label : c.otherLabel) && !(c.service && (itemName(c).includes(name) || OWN_WORD[c.service]?.test(name)))))] : [];
   const newService = Boolean(found && (found.item !== c.service || (found.label ?? null) !== c.otherLabel));
   const labelBefore = c.otherLabel;
   if (found) {
@@ -494,7 +495,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/이시간|밤|새벽|늦게|주말|휴일|일요일/.test(text) && /답장|답변|답이|답해|답을|대답/.test(text)) {
     return say(`네, 리사는 언제든 바로 답해요. 담당자는 접수를 마치면 ${CONTACT_WITHIN} 연락드려요.`);
   }
-  if (!c.submitted && !asking && /상의|생각해보|생각좀|고민해보|고민좀|알아보고|다시연락|연락드릴게|나중에(?:할게|연락|다시)/.test(text)) {
+  if (!c.submitted && !asking && /상의|생각해보|생각좀|고민해보|고민좀|알아보고|다시연락|연락드릴게|(?:나중|다음)에(?:할게|연락|다시|올게)/.test(text)) {
     return say("네, 천천히 정하시고 편하실 때 이 채팅에 다시 말씀해 주세요 🙂");
   }
   if (/몇시까지|몇시부터|운영시간|영업시간|저녁에도|밤에도|야간|늦게도|새벽/.test(text)) {
@@ -520,6 +521,9 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   if (/(?:싱크대|씽크대|주방)(?:를|을)?(?:전체|통째|통으로)(?:로)?(?:교체|철거|바꾸|바꿔|시공)|몸통(?:까지|도|을|를)?(?:교체|바꾸|바꿔)/.test(text)) {
     return say("리스토리는 싱크대 몸통을 살려서 문짝·서랍 앞판을 바꾸고 고쳐요. 몸통까지 바꿔야 하는지는 사진을 보고 담당자가 알려드려요.");
+  }
+  if ((!c.service || c.service === "doors") && /서랍(?:앞판|앞면|문|도)/.test(text) && (/바꾸|바꿀|바꿔|교체|같이|함께/.test(text) || /앞판|앞면/.test(text) && /가능|되|돼/.test(text))) {
+    return say("네, 서랍 앞판도 문짝과 함께 바꿀 수 있어요. 개수에 따라 비용이 달라서 담당자가 사진을 보고 알려드려요.");
   }
   if (/샘플|견본/.test(text)) {
     return say(c.service === "doors" ? "여러 색상 샘플이 있어요. 화면과 실제 색이 달라 보일 수 있어서 방문 때 실물 샘플을 보고 고르시면 돼요." : "자재 샘플은 담당자가 상담할 때 함께 안내해 드려요.");
@@ -613,7 +617,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say(asked ? "번호를 보내 주시면 담당자가 전화드릴게요." : "네, 담당자가 전화로 안내해 드릴게요. 번호는 마지막 단계에서 받아요.");
   }
   // 보증 내용은 오픈빌더 '제품 보증기간' 블록에 사장님이 적어 둔 것과 같게
-  if (/(?:^|[^a-z])a\/?s(?:$|[^a-z])|애프터|보증|무상수리|사후관리|하자|문제가?생기면|고장나면|다시(?:고장|처지|떨어)/.test(text)) {
+  if (/(?:^|[^a-z])a\/?s(?:$|[^a-z])|애프터|보증|무상수리|사후관리|(?<!직접|같이|그냥|우리가|제가|내가)하자(?!는데|고|길래|면서|해서|니까|던데)|문제가?생기면|고장나면|다시(?:고장|처지|떨어)/.test(text)) {
     return say("상부장 처짐 수리는 3년, PET 문짝은 물에 불어 부푸는 문제를 3년 보증해요. 다른 작업은 담당자가 견적과 함께 안내해 드려요.");
   }
   if (/주소|전화번호|연락처/.test(text)) {
