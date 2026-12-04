@@ -4,7 +4,7 @@ import { SITE_URL } from "@/lib/landing-seo";
 import { services } from "@/lib/consultation-services";
 import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, rememberQuestion, saveConversation, type Conversation, type SkillRequest, type Step } from "./conversation";
 import { canFileIntake, readPhoneNumber, saveIntake } from "./intake";
-import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, itemName, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, stepView, type Choice, type Reply } from "./replies";
+import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, itemName, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, replyByKind, stepView, type Choice, type Reply } from "./replies";
 import { onlyDefers } from "./screen";
 import { readPhotos } from "./vision";
 
@@ -306,7 +306,10 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
     // 답과 함께 고객이 말한 화제를 짧게 받아 둠 — 답이 걸러지면 "문짝 사이즈는 담당자가…"처럼 화제를 짚어 답함
     text: { format: { type: "json_schema", name: "lisa_reply", strict: true, schema: REPLY_SCHEMA } },
   }, { signal });
-  const { answer: raw, topic: about } = readReply(response.output_text);
+  const { answer: raw, topic: about, kind } = readReply(response.output_text);
+  // 맞장구·"나중에 할게요"·다시 찾은 고객은 정해진 답으로 (화제를 짚은 "…도 전해 둘게요"가 어색해지는 말들)
+  const routed = replyByKind(kind, c, utterance);
+  if (routed) return routed;
   // 버튼은 카드 아래에 따로 뜨므로 "[사진 보내기]" 같은 글자 버튼과 인사말은 지움
   const text = raw
     .replace(/\[[^\]\n]{1,20}\]/g, "")
@@ -325,25 +328,30 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
 const REPLY_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["answer", "topic"],
+  required: ["kind", "answer", "topic"],
   properties: {
+    kind: {
+      type: "string",
+      enum: ["question", "info", "agree", "later", "returning", "other"],
+      description: "고객 말의 종류. question=무언가를 물음, info=가구 상태나 사정을 알려 줌, agree=네·알겠어요 같은 맞장구만 함, later=지금은 못 해서 나중에 하거나 가족과 상의하고 오겠다고 함, returning=전에 상담했던 고객이라고 함, other=그 밖",
+    },
     answer: { type: "string", description: "고객에게 보낼 답. 위 규칙대로 한두 문장" },
     topic: { type: "string", description: "고객이 묻거나 말한 것을 가리키는 2~12자 명사구. 조사·동사 없이 (예: 문짝 사이즈, 배수관 물 떨어짐, 경첩 소리)" },
   },
 };
 
 /** AI 답(JSON)을 읽음 — 모양이 어긋나면 글 전체를 답으로 보고 화제는 비움 */
-function readReply(output: string): { answer: string; topic: string } {
+function readReply(output: string): { answer: string; topic: string; kind: string } {
   try {
     const data: unknown = JSON.parse(output);
     if (data && typeof data === "object" && typeof (data as { answer?: unknown }).answer === "string") {
-      const { answer, topic } = data as { answer: string; topic?: unknown };
-      return { answer, topic: typeof topic === "string" ? topic : "" };
+      const { answer, topic, kind } = data as { answer: string; topic?: unknown; kind?: unknown };
+      return { answer, topic: typeof topic === "string" ? topic : "", kind: typeof kind === "string" ? kind : "" };
     }
   } catch {
     // JSON이 아니면 아래에서 글 그대로 씀
   }
-  return { answer: output, topic: "" };
+  return { answer: output, topic: "", kind: "" };
 }
 
 export async function POST(request: Request) {
