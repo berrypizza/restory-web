@@ -1,10 +1,9 @@
-import { randomUUID } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { SITE_URL } from "@/lib/landing-seo";
 import { services } from "@/lib/consultation-services";
-import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberPhotos, rememberQuestion, saveConversation, type Conversation, type SkillRequest, type Step } from "./conversation";
-import { canFileIntake, readCustomerName, readPhoneNumber, saveIntake } from "./intake";
-import { answerTurn, CHAT_BLOCK_ID, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, isQuestion, itemName, namesPickedItem, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, replyByKind, stepView, type Choice, type Reply } from "./replies";
+import { readPhoneNumber } from "./contact";
+import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberQuestion, saveConversation, type Conversation, type SkillRequest, type Step } from "./conversation";
+import { answerTurn, CHAT_BLOCK_ID, CONTACT_WITHIN, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, isQuestion, itemName, namesPickedItem, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, replyByKind, SEND_BUTTON, stepView, type Choice, type Reply } from "./replies";
 import { onlyDefers, staysOnTopic } from "./screen";
 import { readPhotos } from "./vision";
 
@@ -12,8 +11,6 @@ export const runtime = "nodejs";
 // 카카오에는 5초 안에 답함. 사진 판독은 응답 뒤 콜백으로 이어서 보내므로 함수 시간은 넉넉히 둠
 export const maxDuration = 30;
 const PHOTO_WAIT_TEXT = "확인하고 있어요 😊 잠시만 기다려 주세요.";
-const INTAKE_WAIT_TEXT = "접수하고 있어요 😊 잠시만 기다려 주세요.";
-const INTAKE_FAILED_TEXT = "접수 중 문제가 생겼어요. 카톡으로 바로 이어서 상담해 드릴게요.";
 
 // 카카오는 5초 안에 답이 없으면 실패로 봄 — AI 답변은 3초까지만 기다리고 정해진 답으로 넘어감
 // 함수가 서울로 옮겨 상태를 불러오는 시간이 0.1~0.3초로 줄어 AI에 조금 더 줌 — 3.5초에서는 새로 뜬 서버의 시작 시간(약 0.7초)까지 더해 4.6초가 나와 카카오 5초에 너무 가까웠음 → 3.2초
@@ -31,11 +28,11 @@ const COUNSELOR_PHOTO = {
 const SYSTEM_PROMPT = `너는 ${COUNSELOR_LABEL}다. 카카오톡에서 가구 수리·리폼 상담을 맡는다.
 고객이 물어본 것에만 쉬운 한국어 해요체로 답한다. 모든 문장은 '요'로 끝내고 '-습니다/-ㅂ니다'는 쓰지 않는다. 한두 문장, 120자 이내로 쓴다.
 다음 단계 안내는 답변 아래 카드가 따로 하므로, 답변에는 질문에 대한 답만 쓴다. 사진을 보내 달라, 품목·지역을 골라 달라, 준비되면 알려 달라처럼 고객에게 할 일을 시키지 않고, 메뉴나 버튼 이름을 나열하지 않는다.
-웹사이트 양식이나 다른 곳으로 안내하지 않는다. 이 채팅에서 사진을 받고 담당자가 이어서 답한다.
+웹사이트 양식이나 다른 곳으로 안내하지 않는다. 이 채팅에서 원하는 수리, 증상, 사진, 지역을 받고, 마지막에 고객이 담당자 채팅으로 성함과 연락처를 보내면 담당자가 이어서 답한다.
 검토 전에는 수리 가능 여부, 원인, 색상 일치, 금액, 방문 일정을 확정하지 않는다. 모르는 작업이나 정책은 담당자가 확인한다고 짧게 말한다.
 예) 고객: 식탁 다리가 흔들리는데 고쳐주시나요? → 식탁 다리 흔들림도 상담해 드려요. 고칠 수 있는지는 사진을 보고 담당자가 알려드릴게요.
 사진을 직접 살펴봤다거나 접수·예약·연결을 마쳤다고 말하지 않는다. 상세 주소나 연락처를 묻지 않는다.
-전화 상담도 한다: 고객이 이 채팅에 번호를 남기면 담당자가 전화하고, 급하면 대표번호 1688-2957로 바로 걸 수 있다. "전화 상담은 어렵다"고 말하지 않는다. 번호를 남기면 담당자가 24시간 안에 연락한다.
+전화 상담도 한다: 고객이 마지막 단계에서 성함과 연락처를 보내면 담당자가 ${CONTACT_WITHIN} 연락하고, 급하면 대표번호 1688-2957로 바로 걸 수 있다. "전화 상담은 어렵다"고 말하지 않는다.
 알고 있는 사실은 이것뿐이다: 상호는 리스토리 스튜디오, 사무실은 인천 서구, 서울·인천·경기 고객 댁으로 찾아가서 고친다, 안내 금액은 부가세 별도다.
 리스토리가 하는 일: 싱크대 문짝 교체, 상부장 처짐 수리, 하부장 밑판 교체, 상판 크랙 보수, 냉장고장 리폼, 소파 꺼짐 수리, 의자 천갈이, 가죽 수선, 그 밖의 가구 수리·리폼 상담. 이 목록에 없는 일은 한다/안 한다를 말하지 않는다.
 고객이 묻지 않고 증상이나 사정만 말하면 원인·해결 방법을 말하지 말고 '곰팡이 냄새도 함께 볼게요.'나 '손잡이 이야기도 담당자에게 전해 둘게요.'처럼 그 내용을 짚어 한 문장으로 받는다.
@@ -44,8 +41,6 @@ const SYSTEM_PROMPT = `너는 ${COUNSELOR_LABEL}다. 카카오톡에서 가구 �
 상부장이 떨어질 위험이 있으면 사용을 멈추고 장 아래를 피하도록 안내한다. 인사, 맺음말, 마크다운, 대괄호, 버튼 이름은 쓰지 않는다.`;
 
 type Output = Record<string, unknown>;
-/** 접수함에 올린 내용이 바뀌었는지 보는 값 */
-const draftKey = (c: Conversation) => JSON.stringify([c.service, c.otherLabel, c.areaLabel, c.photos, c.noPhoto, c.note, c.questions]);
 
 /**
  * 답하기 전에 상태 저장을 잠깐 기다림 — 고객의 다음 말이 다른 서버로 가도 이어지게 (카카오 5초 안에서만).
@@ -59,13 +54,13 @@ async function respond(reply: Reply, c: Conversation, userId: string | null, fir
   return NextResponse.json(payload);
 }
 
-/** 단계별 한 줄 안내 — 품목·사진·지역·번호 단계에서 다른 질문에 답한 뒤 붙임 */
+/** 단계별 한 줄 안내 — 다른 질문에 답한 뒤 지금 할 일을 붙임 */
 const STEP_NUDGE: Partial<Record<Step, { skip: RegExp; text: string }>> = {
   item: { skip: /가구|품목|골라/, text: "고칠 가구를 아래에서 골라 주세요 🙂" },
+  symptom: { skip: /증상|불편/, text: "어디가 어떻게 불편한지 알려 주시면 바로 이어서 볼게요 🙂" },
   photo: { skip: /사진|📷/, text: "사진을 보내 주시면 바로 이어서 볼게요 🙂" },
   area: { skip: /지역|동네|어디/, text: "지역만 알려 주시면 바로 이어서 안내할게요 🙂" },
-  confirm: { skip: /번호|사진|📷/, text: "번호만 보내 주시면 바로 접수돼요 🙂" },
-  phone: { skip: /번호|사진|📷/, text: "번호만 보내 주시면 바로 접수돼요 🙂" },
+  send: { skip: /연락처|성함|버튼/, text: `아래 ‘${SEND_BUTTON}’를 누르고 성함과 연락처를 보내 주세요 🙂` },
 };
 
 function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: () => void) {
@@ -74,9 +69,10 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
 
   if (reply.handoff) {
     if (reply.lead) outputs.push({ simpleText: { text: reply.lead } });
+    // 버튼을 눌러도 고객이 말을 보내기 전에는 담당자 목록에 뜨지 않음 — 누른 뒤 한마디 보내 달라고 함
     outputs.push({ textCard: {
       title: "담당자와 바로 이야기할 수 있어요",
-      description: "아래 버튼을 누르면 담당자와 1:1 채팅으로 이어져요.",
+      description: "아래 버튼을 누른 뒤 하실 말씀을 보내 주시면 담당자에게 바로 알림이 가요.",
       buttons: [operator("상담원 연결")],
     } });
     save();
@@ -85,8 +81,8 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
 
   const step = nextStep(c);
   // 같은 단계에서 질문만 오갔다면 카드는 다시 띄우지 않음 — 바로 위에 같은 카드가 있음
-  // (요약 카드는 사진·지역 등 내용이 바뀌었으면 새 요약으로, 품목 카드는 사진만 먼저 받았으면 질문을 다시 띄움)
-  const repeatStep = Boolean(reply.quiet) || (c.lastStep === step && Boolean(reply.lead) && !((step === "confirm" || step === "item") && reply.refresh));
+  // (마지막 요약 카드는 사진·지역·연락처 등 내용이 바뀌었으면 새 요약으로, 품목 카드는 사진만 먼저 받았으면 질문을 다시 띄움)
+  const repeatStep = Boolean(reply.quiet) || (c.lastStep === step && Boolean(reply.lead) && !((step === "send" || step === "item") && reply.refresh));
   const greetOnCard = firstTurn && step === "item" && !reply.lead;
   const view = stepView(step, c, greetOnCard);
   c.lastStep = step;
@@ -107,8 +103,8 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
   if (lead) outputs.push({ simpleText: { text: lead } });
   // 같은 단계에서 질문만 오갔다면 카드는 다시 띄우지 않고 버튼만 남김 (같은 카드 반복 방지)
   if (!repeatStep) {
-    // 접수 뒤에는 '담당자와 카톡 상담'을 맨 앞에 — 눌러야 카카오톡 채널 채팅(담당자 화면)에 이 고객이 뜸
-    const buttons = (step === "done"
+    // 마지막 카드는 '성함·연락처 보내기'(상담원 연결)를 맨 앞에 — 누르고 보낸 메시지로 카카오톡 채널 채팅(담당자 화면)에 이 고객이 뜸
+    const buttons = (step === "send"
       ? [operator(view.button), view.call && { label: "전화하기", action: "phone", phoneNumber: PHONE_NUMBER }]
       : [view.primary && choiceAction(view.primary), view.call && { label: "전화하기", action: "phone", phoneNumber: PHONE_NUMBER }, operator(view.button)]
     ).filter(Boolean).slice(0, 3);
@@ -243,21 +239,12 @@ function body(outputs: Output[], quickReplies: Output[], answer: string) {
  */
 function answerWithPhotoRead(callbackUrl: string, urls: string[], received: string, c: Conversation, userId: string | null, firstTurn: boolean, apiKey: string) {
   after(async () => {
-    const deadline = Date.now() + 20_000;
-    // 사진을 읽는 동안 접수함에도 사진과 함께 올림 — 고객이 번호 없이 상담원 채팅으로 넘어가도 접수가 남음
-    const [read] = await Promise.all([
-      readPhotos(urls, apiKey).catch(error => {
-        console.error("KAKAO_CHATBOT_PHOTO_READ_ERROR", { reason: error instanceof Error ? error.name : "UnknownError" });
-        return null;
-      }),
-      canFileIntake(c) ? saveIntake(c, null, deadline).catch(() => "failed") : null,
-    ]);
+    const read = await readPhotos(urls, apiKey).catch(error => {
+      console.error("KAKAO_CHATBOT_PHOTO_READ_ERROR", { reason: error instanceof Error ? error.name : "UnknownError" });
+      return null;
+    });
     const reply = { lead: photoReadLead(read, c, received), refresh: true };
-    // 판독 한 줄은 접수 메모에 참고로 남김 (고객이 고른 품목과 같을 때만)
-    const observed = Boolean(read?.observation && read.item === c.service);
-    if (observed && read) c.note = read.observation.slice(0, 120);
     await sendCallback(callbackUrl, skillResponse(reply, c, firstTurn, () => saveConversation(userId, c)), userId, c);
-    if (observed && canFileIntake(c)) await saveIntake({ ...c }, null, deadline, false).catch(() => null);
   });
   return NextResponse.json({ version: "2.0", useCallback: true, data: { text: PHOTO_WAIT_TEXT } });
 }
@@ -276,29 +263,6 @@ async function sendCallback(callbackUrl: string, payload: unknown, userId: strin
   ]);
 }
 
-/*
- * 번호를 받으면 고객 접수로 저장 — 사진을 받아 줄이는 데 몇 초 걸리므로 콜백이 있으면 "접수하고 있어요"로 먼저 답함.
- * 번호 자체는 상담 상태에 남기지 않음.
- */
-function answerWithIntake(phone: string, name: string | null, c: Conversation, userId: string | null, firstTurn: boolean, callbackUrl: string | null) {
-  const finish = async (deadline: number): Promise<Reply> => {
-    const result = await saveIntake(c, phone, deadline, true, name).catch(() => "failed" as const);
-    if (result === "failed") return { lead: INTAKE_FAILED_TEXT, handoff: true };
-    c.submitted = true;
-    c.photoUrls = [];
-    c.note = null;
-    c.questions = [];
-    return {};
-  };
-  if (!callbackUrl) return finish(Date.now() + 3500).then(reply => respond(reply, c, userId, firstTurn));
-  saveConversation(userId, c);
-  after(async () => {
-    const reply = await finish(Date.now() + 25_000);
-    await sendCallback(callbackUrl, skillResponse(reply, c, firstTurn, () => saveConversation(userId, c)), userId, c);
-  });
-  return NextResponse.json({ version: "2.0", useCallback: true, data: { text: INTAKE_WAIT_TEXT } });
-}
-
 async function askAI(utterance: string, c: Conversation, apiKey: string, signal: AbortSignal): Promise<Reply> {
   // Common questions return before loading the SDK, including on cold starts.
   const { default: OpenAI } = await import("openai");
@@ -307,10 +271,11 @@ async function askAI(utterance: string, c: Conversation, apiKey: string, signal:
   const known = [
     c.service && `상담 품목: ${itemName(c)}`,
     c.service && c.service !== "other" && `품목 안내: ${services[c.service].overview} ${services[c.service].cost}`,
+    c.symptom && `고객이 말한 증상: ${c.symptom}`,
     c.areaLabel && `지역: ${c.areaLabel}`,
     c.photos > 0 && `사진 ${c.photos}장 받음`,
     c.noPhoto && "고객은 사진이 없음 — 사진 이야기를 하지 말 것",
-    c.submitted && "이미 번호를 받아 접수를 마쳤음 — 번호·사진·지역을 다시 달라고 하지 말 것",
+    c.contact && "고객이 연락처를 이미 적었음 — 연락처를 다시 달라고 하지 말 것",
   ].filter(Boolean).join(", ");
   const response = await openai.responses.create({
     model: "gpt-4.1-mini",
@@ -391,36 +356,24 @@ export async function POST(request: Request) {
     userId = typeof id === "string" && id.trim() ? id : null;
     const extra = body.action?.clientExtra?.consultation;
     c = await readConversation(userId, extra);
-    const filedBefore = draftKey(c);
     // 버튼 상태가 이어지는지 확인용 — 내용은 남기지 않고 모양만 기록
     if (extra !== undefined && c.updatedAt === 0) console.warn("KAKAO_CHATBOT_EXTRA_IGNORED", { type: typeof extra });
     firstTurn = c.updatedAt === 0;
     const attached = countAttachedPhotos(body, utterance);
-    // 버튼이 아니라 고객이 직접 쓴 말만 접수 메모용으로 남김 ("처음으로"는 아래에서 상태와 함께 지워짐)
-    if (!attached && !c.submitted && typeof body.action?.clientExtra?.pick !== "string" && !readPhoneNumber(utterance)) {
+    // 버튼이 아니라 고객이 직접 쓴 말만 남김 — AI 답이 고객 말에서 벗어났는지 볼 때 씀 ("처음으로"는 아래에서 상태와 함께 지워짐)
+    if (!attached && typeof body.action?.clientExtra?.pick !== "string" && !readPhoneNumber(utterance)) {
       rememberQuestion(c, utterance);
     }
     const direct = answerTurn(body, utterance, attached, c);
     const apiKey = process.env.OPENAI_API_KEY;
     const callbackUrl = kakaoCallbackUrl(body);
     const photoUrls = attached ? extractPhotoUrls(body, utterance) : [];
-    if (photoUrls.length && !c.submitted) rememberPhotos(c, photoUrls);
-    // 접수 번호는 답하기 전에 정해 둠 — 버튼에 실린 상태로 다음 요청이 와도 같은 접수를 고침
-    if (canFileIntake(c)) c.intakeId ??= randomUUID();
-    // 사진 없는 차례에 상담 내용이 바뀌었으면 응답 뒤 접수함 내용도 고침 (사진은 사진 차례·번호 차례에만 올림)
-    const updateDraft = () => {
-      if (!canFileIntake(c) || draftKey(c) === filedBefore) return;
-      const snapshot = { ...c, questions: [...c.questions], photoUrls: [...c.photoUrls] };
-      after(() => saveIntake(snapshot, null, Date.now() + 8000, false).then(() => undefined));
-    };
-    if (direct?.submitPhone) return answerWithIntake(direct.submitPhone, readCustomerName(utterance), c, userId, firstTurn, callbackUrl);
-    // 접수를 마친 뒤 온 사진은 접수에 붙지 않으므로 읽지 않고 담당자 채팅으로 안내함
-    if (direct && callbackUrl && apiKey && photoUrls.length && !c.submitted) {
+    // 사진은 판독해서 품목을 알아보는 데만 씀 — 담당자는 상담원 연결 뒤 채팅에서 사진을 그대로 봄
+    if (direct && callbackUrl && apiKey && photoUrls.length) {
       // 받은 상태는 먼저 저장해 두어 판독 중에 온 다음 메시지도 이어지게 함
       saveConversation(userId, c);
       return answerWithPhotoRead(callbackUrl, photoUrls, direct.lead ?? "사진 잘 받았어요 👍", c, userId, firstTurn, apiKey);
     }
-    updateDraft();
     if (direct) return respond(direct, c, userId, firstTurn, started);
     if (!apiKey) return respond(fallback(c, utterance), c, userId, firstTurn, started);
 

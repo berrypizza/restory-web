@@ -17,43 +17,40 @@ export type SkillRequest = Attachments & {
   action?: { params?: unknown; detailParams?: unknown; clientExtra?: { consultation?: unknown; pick?: unknown } };
 };
 
-// 다음 답에 필요한 것만 보관. 상세 주소, 전화번호는 담지 않음 — 지역은 이름만.
-// 사진 주소는 접수함에 사진을 올리려고 최근 3장만 잠시 들고 있다가 올리면 지움 (카카오 사진 주소는 10분 뒤 만료).
-// 고객이 직접 쓴 말은 접수 메모에 붙이려고 최근 4개(숫자는 가림)만 잠시 들고 있다가 접수하면 지움.
+// 다음 답에 필요한 것만 보관. 상세 주소, 전화번호, 이름은 담지 않음 — 지역은 이름만, 연락처는 받았는지만.
+// 챗봇은 접수함에 저장하지 않음: 챗봇과 나눈 대화·사진은 상담원 연결 뒤 채널 1:1 채팅에서 그대로 보임.
+// 고객이 직접 쓴 말은 AI 답이 고객 말에서 벗어나지 않았는지 볼 때 쓰려고 최근 4개(숫자는 가림)만 잠시 들고 있음.
 export type Item = Service | "other";
-export type Step = "item" | "photo" | "area" | "confirm" | "phone" | "done";
+/** 원하는 수리(품목) → 증상 → 사진 2장 → 지역 → 상담원 연결 뒤 성함·연락처 보내기 */
+export type Step = "item" | "symptom" | "photo" | "area" | "send";
 export type Conversation = {
   service: Item | null;
-  /** 목록에 없는 가구를 말했을 때 그 이름 (예: 식탁) — 기타 가구로 접수 */
+  /** 목록에 없는 가구를 말했을 때 그 이름 (예: 식탁) — 기타 가구로 상담 */
   otherLabel: string | null;
   area: "metro" | "other" | "unknown" | null;
   areaLabel: string | null;
+  /** 고객이 고르거나 적은 증상 (예: 물에 불어 부풀었어요) */
+  symptom: string | null;
   photos: number;
+  /** 더 보낼 사진이 없음 — 사진 없이, 또는 받은 1장으로 이어 감 */
   noPhoto: boolean;
-  photoUrls: string[];
-  /** 접수함에 이미 올린 사진 장수 (사진이 오면 번호 전에도 접수를 만듦) */
-  filedPhotos: number;
-  note: string | null;
+  /** 고객이 챗봇에 연락처를 이미 적었음 (번호 자체는 담지 않음) */
+  contact: boolean;
   questions: string[];
-  phoneAsked: boolean;
-  submitted: boolean;
-  intakeId: string | null;
   lastStep: Step | null;
   updatedAt: number;
 };
 
 export function newConversation(): Conversation {
-  return { service: null, otherLabel: null, area: null, areaLabel: null, photos: 0, noPhoto: false, photoUrls: [], filedPhotos: 0, note: null, questions: [],
-    phoneAsked: false, submitted: false, intakeId: null, lastStep: null, updatedAt: 0 };
+  return { service: null, otherLabel: null, area: null, areaLabel: null, symptom: null, photos: 0, noPhoto: false, contact: false, questions: [],
+    lastStep: null, updatedAt: 0 };
 }
 
 export const isItem = (value: unknown): value is Item => value === "other" || isService(value);
-const steps: readonly unknown[] = ["item", "photo", "area", "confirm", "phone", "done"];
-const MAX_KEPT_PHOTOS = 3;
+const steps: readonly unknown[] = ["item", "symptom", "photo", "area", "send"];
+export const MAX_SYMPTOM_LENGTH = 60;
 const MAX_QUESTIONS = 4;
 const MAX_QUESTION_LENGTH = 80;
-const isHttpUrl = (value: unknown): value is string => typeof value === "string" && value.length <= 700 && /^https?:\/\/\S+$/.test(value);
-const isUuid = (value: unknown) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
 
 const sessions = new Map<string, Conversation>();
 const SESSION_TTL_MS = 30 * 60 * 1000;
@@ -74,12 +71,13 @@ function normalize(value: unknown): unknown {
     if (typeof v === "string") { try { return JSON.parse(v); } catch { return v; } }
     return v;
   };
+  const lastStep = nullable(raw.lastStep);
   return {
     service: nullable(raw.service), otherLabel: nullable(raw.otherLabel) ?? null, area: nullable(raw.area), areaLabel: nullable(raw.areaLabel),
-    photos: num(raw.photos), noPhoto: bool(raw.noPhoto), lastStep: nullable(raw.lastStep), updatedAt: num(raw.updatedAt),
-    // 예전 형식으로 저장된 상태도 이어지도록 새 칸은 기본값으로 채움
-    photoUrls: list(raw.photoUrls), filedPhotos: num(raw.filedPhotos) ?? 0, note: nullable(raw.note) ?? null, questions: list(raw.questions),
-    phoneAsked: bool(raw.phoneAsked) ?? false, submitted: bool(raw.submitted) ?? false, intakeId: nullable(raw.intakeId) ?? null,
+    photos: num(raw.photos), noPhoto: bool(raw.noPhoto), updatedAt: num(raw.updatedAt),
+    // 예전 형식(접수함에 올리던 때)으로 저장된 상태도 이어지도록 새 칸은 기본값으로, 없어진 단계는 비움
+    symptom: nullable(raw.symptom) ?? null, contact: bool(raw.contact) ?? false, questions: list(raw.questions),
+    lastStep: steps.includes(lastStep) ? lastStep : null,
   };
 }
 
@@ -92,15 +90,11 @@ function isRecent(value: unknown): value is Conversation {
     && (data.otherLabel === null || (typeof data.otherLabel === "string" && data.otherLabel.length <= 12))
     && (data.area === null || data.area === "metro" || data.area === "other" || data.area === "unknown")
     && (data.areaLabel === null || (typeof data.areaLabel === "string" && data.areaLabel.length <= 20))
+    && (data.symptom === null || (typeof data.symptom === "string" && data.symptom.length <= MAX_SYMPTOM_LENGTH))
     && typeof data.photos === "number" && Number.isInteger(data.photos) && data.photos >= 0 && data.photos < 100
-    && typeof data.noPhoto === "boolean"
-    && Array.isArray(data.photoUrls) && data.photoUrls.length <= MAX_KEPT_PHOTOS && data.photoUrls.every(isHttpUrl)
-    && typeof data.filedPhotos === "number" && Number.isInteger(data.filedPhotos) && data.filedPhotos >= 0 && data.filedPhotos <= 6
-    && (data.note === null || (typeof data.note === "string" && data.note.length <= 120))
+    && typeof data.noPhoto === "boolean" && typeof data.contact === "boolean"
     && Array.isArray(data.questions) && data.questions.length <= MAX_QUESTIONS
     && data.questions.every(q => typeof q === "string" && q.length <= MAX_QUESTION_LENGTH)
-    && typeof data.phoneAsked === "boolean" && typeof data.submitted === "boolean"
-    && (data.intakeId === null || isUuid(data.intakeId))
     && (data.lastStep === null || steps.includes(data.lastStep));
 }
 
@@ -135,8 +129,8 @@ export async function readConversation(userId: string | null, buttonContext: unk
   const candidates = [normalize(buttonContext), userId ? sessions.get(userId) : undefined, normalize(stored)].filter(isRecent);
   const latest = candidates.sort((a, b) => b.updatedAt - a.updatedAt)[0];
   if (!latest) return newConversation();
-  const { service, otherLabel, area, areaLabel, photos, noPhoto, photoUrls, filedPhotos, note, questions, phoneAsked, submitted, intakeId, lastStep, updatedAt } = latest;
-  return { service, otherLabel, area, areaLabel, photos, noPhoto, photoUrls: [...photoUrls], filedPhotos, note, questions: [...questions], phoneAsked, submitted, intakeId, lastStep, updatedAt };
+  const { service, otherLabel, area, areaLabel, symptom, photos, noPhoto, contact, questions, lastStep, updatedAt } = latest;
+  return { service, otherLabel, area, areaLabel, symptom, photos, noPhoto, contact, questions: [...questions], lastStep, updatedAt };
 }
 
 export function saveConversation(userId: string | null, context: Conversation) {
@@ -241,7 +235,7 @@ export function countAttachedPhotos(body: SkillRequest, utterance: string): numb
   return 1;
 }
 
-/** 사진 주소를 모음 (보안 이미지 플러그인의 "List(url, url)" 포함) — 판독하고, 접수 때 넘길 최근 3장만 잠시 보관 */
+/** 사진 주소를 모음 (보안 이미지 플러그인의 "List(url, url)" 포함) — 품목을 알아보는 판독에만 씀 (보관하지 않음) */
 export function extractPhotoUrls(body: SkillRequest, utterance: string): string[] {
   const urls = new Set<string>();
   const visit = (value: unknown) => {
@@ -277,14 +271,7 @@ export function kakaoCallbackUrl(body: SkillRequest): string | null {
   }
 }
 
-/** 접수 때 함께 넘길 사진 주소를 최근 3장까지만 들고 있음 (DB 한 줄 2KB 제한 안에서) */
-export function rememberPhotos(c: Conversation, urls: string[]) {
-  const kept = [...c.photoUrls, ...urls.filter(isHttpUrl)].slice(-MAX_KEPT_PHOTOS);
-  while (kept.length && JSON.stringify(kept).length > 1200) kept.shift();
-  c.photoUrls = kept;
-}
-
-/** 고객이 직접 쓴 말을 접수 메모용으로 최근 4개까지 들고 있음. 전화번호·번지 같은 숫자는 가림 */
+/** 고객이 직접 쓴 말을 최근 4개까지 들고 있음 (AI 답이 고객 말에서 벗어났는지 볼 때 씀). 전화번호·번지 같은 숫자는 가림 */
 export function rememberQuestion(c: Conversation, utterance: string) {
   let text = utterance.replace(/\s+/g, " ").trim().replace(/\d(?:[\d\s().-]*\d){2,}/g, "***");
   if (text.replace(/[\s*]/g, "").length < 2) return;

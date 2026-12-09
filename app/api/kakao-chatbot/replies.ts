@@ -1,16 +1,17 @@
 import { findService, services } from "@/lib/consultation-services";
-import { randomUUID } from "node:crypto";
-import { findArea, isItem, newConversation, type Conversation, type Item, type SkillRequest, type Step } from "./conversation";
-import { looksLikePhoneAttempt, readCustomerName, readPhoneNumber } from "./intake";
+import { looksLikePhoneAttempt, readCustomerName, readPhoneNumber, withoutContact } from "./contact";
+import { findArea, isItem, MAX_SYMPTOM_LENGTH, newConversation, type Conversation, type Item, type SkillRequest, type Step } from "./conversation";
 
 /** 오픈빌더 '사진 보내기' 블록이 고객에게 보여 주는 한 번에 보낼 장수 (그 블록 문구를 바꾸면 같이 바꿈) */
 const PHOTOS_PER_SEND = 5;
 
 /*
- * 카카오톡 상담 흐름 — 한 번에 하나만 묻고, 모든 답은 버튼으로 고를 수 있게.
- *   품목 → 1/3 사진(보안 사진 보내기 버튼) → 2/3 지역 → 3/3 요약과 번호 (요약 카드에서 바로 번호를 받음) → 접수 완료
- * 카드 제목의 1/3·2/3·3/3은 남은 단계를 보여줌. 사진부터 보내면 품목은 사진을 읽어 채움.
- * 번호를 남기지 않으려는 고객은 언제든 담당자 채팅으로 바로 이어짐.
+ * 카카오톡 상담 흐름 — 한 번에 하나만 묻고, 모든 답은 버튼으로 고를 수 있게. 챗봇은 접수함에 저장하지 않음.
+ *   1/5 원하는 수리(품목) → 2/5 증상 → 3/5 사진 2장(보안 사진 보내기 버튼) → 4/5 지역
+ *   → 5/5 요약 카드의 '성함·연락처 보내기'(상담원 연결)를 누르고 성함·연락처를 보냄
+ * 카카오는 상담원 연결 버튼을 눌러도 고객이 메시지를 보내기 전에는 담당자 채팅 목록에 띄우지 않음 (2026-12-09 파트너센터에서 확인).
+ * 그래서 마지막 성함·연락처는 연결 뒤 담당자 채팅으로 받음 — 그 메시지로 담당자에게 알림이 가고, 위로 챗봇 대화와 사진이 그대로 보임.
+ * 사진부터 보내면 품목은 사진을 읽어 채움. 사람과 바로 이야기하려는 고객은 언제든 담당자 채팅으로 이어짐.
  * 고객이 어떤 순서로 말해도(사진 먼저, 지역 먼저) 받은 것은 채우고 빈 칸만 이어서 물어요.
  * 중간 질문(비용·일정 등)에는 한두 줄로 답하고 같은 단계 버튼을 다시 띄워요.
  */
@@ -19,7 +20,7 @@ const PHOTOS_PER_SEND = 5;
 export type Choice = { label: string; message: string; pick: string; block?: string };
 /** refresh: 품목·지역·사진을 새로 받음 — 요약 카드는 새 내용으로, 품목 카드는 질문을 다시 보여줌 */
 /** quiet: 붙잡지 않는 답 — 카드와 "다음에 할 일" 한 줄을 다시 띄우지 않음 · stopped: 그만두겠다는 고객 — 단계 버튼(지역 고르기 등) 대신 "이어서 상담하기" 하나만 */
-export type Reply = { lead?: string; handoff?: boolean; hidePick?: string; submitPhone?: string; refresh?: boolean; quiet?: boolean; stopped?: boolean };
+export type Reply = { lead?: string; handoff?: boolean; hidePick?: string; refresh?: boolean; quiet?: boolean; stopped?: boolean };
 /** primary: 카드 첫 버튼 · button: 상담원 연결 버튼 이름 · call: 전화 걸기 버튼 */
 export type StepView = { title: string; text: string; choices: Choice[]; button: string; primary?: Choice; call?: boolean };
 
@@ -31,8 +32,8 @@ export const PHOTO_BLOCK_ID = "6b102b07e3146b3ebc76c35f";
  */
 export const CHAT_BLOCK_ID = "6b1030cab4d556da1826f364";
 export const PHONE_NUMBER = "1688-2957";
-/** 접수 뒤 연락 약속 — 사장님이 정한 시간 (2026-12-04) */
-export const CONTACT_WITHIN = "24시간 안에";
+/** 성함·연락처를 받은 뒤 연락 약속 — 사장님이 정한 시간 (2026-12-09) */
+export const CONTACT_WITHIN = "1시간 안에";
 const sendPhoto = (label = "📷 사진 보내기"): Choice => ({ label, message: "사진 보내기", pick: "photo:plugin", block: PHOTO_BLOCK_ID });
 
 export const COUNSELOR_LABEL = "리스토리 AI 상담사 리사";
@@ -45,6 +46,25 @@ const ITEMS: readonly [Item, string][] = [
   ["sofa", "소파 꺼짐"], ["chairs", "의자 천갈이"], ["leather", "가죽 수선"], ["other", "기타 가구"],
 ];
 const AREAS = ["서울", "인천", "경기", "그 외 지역"] as const;
+/** 받을 사진 장수 — 전체 한 장 + 가까이 한 장 */
+const PHOTOS_NEEDED = 2;
+/** 증상 단계 빠른 답장 — 품목마다 흔한 증상 (버튼 이름은 카톡 빠른 답장 한도 안에서 짧게). 없으면 고객이 직접 적음 */
+const SYMPTOMS: Record<Item, readonly string[]> = {
+  doors: ["물에 불어 부풀었어요", "깨지거나 들떴어요", "색을 바꾸고 싶어요"],
+  upper: ["장이 앞으로 처졌어요", "벽에서 벌어졌어요", "문이 잘 안 맞아요"],
+  lower: ["밑판이 물에 썩었어요", "바닥이 내려앉았어요", "냄새·곰팡이가 나요"],
+  counter: ["상판에 금이 갔어요", "이음새가 벌어졌어요", "모서리가 깨졌어요"],
+  sofa: ["앉는 곳이 꺼졌어요", "가죽이 벗겨졌어요", "천을 바꾸고 싶어요"],
+  chairs: ["가죽이 찢어졌어요", "방석이 꺼졌어요", "천을 바꾸고 싶어요"],
+  leather: ["가죽이 찢어졌어요", "가죽이 벗겨졌어요", "색이 바랬어요"],
+  other: [],
+};
+/** 손상·고장을 말한 말 — 어느 단계에서든 증상으로 받아 둠 (띄어쓰기를 뺀 말에서 찾음) */
+const PROBLEM = /부풀|불어|불었|부었|썩|깨졌|깨져|깨진|금이|금갔|갈라|벌어|처졌|처져|처짐|내려앉|주저앉|꺼졌|꺼져|꺼짐|찢어|찢겨|벗겨|들떴|들떠|떨어졌|떨어져|떨어지|흔들|삐걱|곰팡|냄새|녹슬|헐거|기울|휘었|휘어|틀어졌|변색|바랬|바래|부서|파손|구멍|긁혔|긁힌|기스|얼룩|누수|새요|샌다|새는|일어났|뜯어|뜯겨|해졌|닳았|안닫|안열|안맞|고장|빠졌|덜렁|망가/;
+/** 바꾸고 싶다는 바람 — 묻는 말이 아닐 때만 증상으로 받음 */
+const WISH = /바꾸고싶|바꾸려|교체하고싶|교체하려|새로하고싶|리폼하고싶|색을바꾸|색바꾸|바꿨으면/;
+/** 증상 단계에서 증상으로 받지 않는 말 — 맞장구, 나중에 하겠다는 말 */
+const NOT_SYMPTOM = /^(?:네|넵|넹|예|응|ㅇㅇ|ㅇㅋ|오케이|좋아요|알겠어요|알겠습니다|감사합니다|고마워요)$|상의|생각해|고민|알아보|나중|다음에|이따|있다가|다녀|퇴근|바빠|바쁘|운전|잠깐|잠시/;
 
 /*
  * 사진 카드에 넣는 짧은 금액 — 사이트에 공개된 금액이 있는 품목만 (자세한 금액은 물어보면 답함).
@@ -91,7 +111,8 @@ export function topic(word: string) {
 
 // 고객이 흔히 쓰는 말·오타 — 사이트와 같은 품목 목록(findService)으로 못 찾을 때만 씀
 const ITEM_HINTS: readonly [Item, RegExp][] = [
-  ["counter", /(?:상판|대리석|인조대리석|세라믹).*(?:금이|크랙|균열|갈라|깨|파손)/],
+  // "상판이요"처럼 품목 이름만 말해도 상판으로
+  ["counter", /(?:상판|대리석|인조대리석|세라믹).*(?:금이|크랙|균열|갈라|깨|파손)|^(?:싱크대|주방)?상판(?:이요|요|이에요|예요)?$/],
   ["doors", /(?:싱크대|상부장|하부장|주방)(?:의)?문(?!의)/],
   ["upper", /상부장|싱크대(?:위|윗)장/],
   ["lower", /하부장|싱크대.*(?:밑|바닥).*(?:썩|불어|물)|밑판.*(?:썩|불어|부풀|물먹|곰팡|젖)/],
@@ -134,36 +155,35 @@ const AREA_WITH_DISTRICT = /^[가-힣]{2,8}(?: (?:[가-힣]{1,7}(?:시|구|군|�
 const NOT_PLACE = /(?:다리|머리|소리|유리|거리|자리|모서리|몇시|작동|자동|이동|구동|전동|수동|무리|정리|수리|처리|서랍|가구|도구|입구|문구|친구|식구|누구|아이구|어이구|감동|운동|활동|행동|소동|충동|출동|변동|연동|진동|노동|냉동|우리|요리|관리|(?:렇|겠|었|았|했|시|는|좋|많|크|네)군|(?:으|러|다|라|하|되|시|이|리|거|우|추|르|싸|크|게|해|돼|봐|와|줘|니)면|(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두)시)$|(?:^|\s)[가-힣][시리군]$|(?:^|\s)[가-힣](?<![중서동남북])구$/;
 
 export function nextStep(c: Conversation): Step {
-  if (c.submitted) return "done";
   if (!c.service) return "item";
-  if (!c.photos && !c.noPhoto) return "photo";
+  if (!c.symptom) return "symptom";
+  if (c.photos < PHOTOS_NEEDED && !c.noPhoto) return "photo";
   if (!c.area) return "area";
-  return c.phoneAsked ? "phone" : "confirm";
+  return "send";
 }
 
-const readyToSubmit = (c: Conversation) => !c.submitted && Boolean(c.service && (c.photos || c.noPhoto) && c.area);
-
+/** 마지막 카드 요약 — 담당자는 상담원 연결 뒤 이 카드부터 보고 바로 상담함 */
 function summary(c: Conversation) {
   return [
-    `품목 · ${itemName(c)}`,
-    `지역 · ${c.areaLabel ?? "확인 필요"}`,
+    `수리 · ${itemName(c)}`,
+    `증상 · ${c.symptom ?? "확인 필요"}`,
     `사진 · ${c.photos ? `${c.photos}장` : "없음"}`,
+    `지역 · ${c.areaLabel ?? "확인 필요"}`,
   ].join("\n");
 }
 
-/** 번호를 받는 카드 문구 — 요약 카드와 번호 카드가 같이 씀 */
-// 이름은 선택 — 접수함 이름이 되어 담당자가 카카오톡 채널 채팅에서 고객을 찾기 쉬움
-const PHONE_ASK = "번호와 성함을 적어 보내 주세요.\n예) 010-1234-5678 김지수";
 // 좁은 카드(PC 카톡)에서 "써요."만 다음 줄로 넘어가지 않게 뜻이 끊기는 자리에서 줄을 바꿈
-const PHONE_CONSENT = "번호와 성함은 상담 연락과\n방문 일정 안내에만 써요. 보내 주시면 이 용도에 동의하신 걸로 할게요.";
+const SEND_CONSENT = "성함·연락처는 상담 연락과\n방문 일정 안내에만 써요.";
+/** 마지막 카드의 상담원 연결 버튼 — 눌러도 고객이 메시지를 보내기 전에는 담당자 목록에 뜨지 않으므로 이름에 할 일을 담음 */
+export const SEND_BUTTON = "성함·연락처 보내기";
 
 export function stepView(step: Step, c: Conversation, greeting: boolean): StepView {
   const help = "상담원과 바로 대화";
   // 사진을 아직 안 받았으면 품목보다 사진을 먼저 받아도 됨 — 사진을 읽어 품목을 채움
   if (step === "item") return {
-    title: greeting ? GREETING_TITLE : "어떤 가구를 고칠까요?",
+    title: greeting ? GREETING_TITLE : "1/5 · 어떤 가구를 고칠까요?",
     text: greeting
-      ? "사진만 보내 주시면 담당자가 직접 보고 수리 방법과 비용을 알려드려요.\n어떤 가구를 고칠까요?"
+      ? `다섯 가지만 알려 주시면 담당자가 ${CONTACT_WITHIN} 연락드려요.\n① 원하는 수리 ② 증상 ③ 사진 2장\n④ 지역 ⑤ 성함·연락처\n\n먼저, 어떤 가구를 고칠까요?`
       : c.photos ? "없으면 ‘기타 가구’를 눌러 주세요." : "고를 게 없으면 ‘기타 가구’를 누르거나 사진부터 보내 주세요.",
     primary: c.photos ? undefined : sendPhoto("📷 사진부터 보내기"),
     choices: [
@@ -172,59 +192,74 @@ export function stepView(step: Step, c: Conversation, greeting: boolean): StepVi
     ],
     button: help,
   };
+  if (step === "symptom") {
+    const picks = SYMPTOMS[c.service ?? "other"];
+    return {
+      title: "2/5 · 어떻게 불편하세요?",
+      text: picks.length
+        ? `${itemName(c)}, 어디가 어떻게 불편한지 알려 주세요.\n아래에서 고르거나 직접 적어 주셔도 돼요.`
+        : "어디가 어떻게 불편한지 한 줄로 적어 주세요.\n예) 다리가 흔들려요, 문이 안 닫혀요",
+      choices: [
+        ...picks.map((label, i) => ({ label, message: label, pick: `symptom:${i}` })),
+        { label: "다른 품목이에요", message: "다른 품목이에요", pick: "edit:item" },
+      ],
+      button: help,
+    };
+  }
   if (step === "photo") {
     const item = c.service ?? "other";
     const guide = item === "other" ? OTHER_GUIDE : services[item];
+    // 1장을 받았으면 한 장만 더 — 받은 1장으로 끝내도 됨
+    if (c.photos) return {
+      title: "3/5 · 사진 1장만 더 보내 주세요",
+      text: `📷 ${guide.photos}\n한 장 더 있으면 담당자가 더 정확하게 봐요.`,
+      primary: sendPhoto("📷 1장 더 보내기"),
+      choices: [
+        sendPhoto("📷 1장 더 보내기"),
+        { label: "이 사진만 보낼게요", message: "이 사진만 보낼게요", pick: "photo:skip" },
+      ],
+      button: help,
+    };
     // 버튼 설명은 빼고, 금액은 숫자로 말할 수 있는 품목만 짧게 — 없으면 사진을 보내면 무엇을 받는지 알려 줌
     const paragraphs = [guide.overview, `📷 ${guide.photos}`];
     const price = item === "other" ? undefined : SHORT_PRICE[item];
     paragraphs.push(`💰 ${price ?? "사진으로 예상 비용을 알려드려요."}`);
     return {
-      title: "1/3 · 사진을 보내 주세요",
+      title: "3/5 · 사진 2장을 보내 주세요",
       text: fit(paragraphs),
       primary: sendPhoto(),
       choices: [
         sendPhoto(),
-        { label: "사진 없이 할게요", message: "사진 없이 할게요", pick: "photo:skip" },
+        { label: "사진이 없어요", message: "사진이 없어요", pick: "photo:skip" },
         { label: "다른 품목이에요", message: "다른 품목이에요", pick: "edit:item" },
       ],
       button: help,
     };
   }
   if (step === "area") return {
-    title: "2/3 · 어느 지역인가요?",
+    title: "4/5 · 어느 지역인가요?",
     text: "방문할 수 있는 곳인지 확인할게요. 동네 이름만 적어 주셔도 돼요.\n예) 인천 서구, 수원 영통",
     choices: AREAS.map(label => ({ label, message: label, pick: `area:${label}` })),
     button: help,
   };
-  const edits: Choice[] = [
-    { label: "품목 바꾸기", message: "품목 바꿀게요", pick: "edit:item" },
-    { label: "지역 바꾸기", message: "지역 바꿀게요", pick: "edit:area" },
-  ];
-  // 예전 "번호 남기기" 버튼으로 온 경우 — 요약 없이 번호만 다시 물음
-  if (step === "phone") return {
-    title: "3/3 · 연락처를 알려 주세요",
-    text: `${PHONE_ASK}\n\n${PHONE_CONSENT}`,
-    choices: edits,
-    button: "번호 없이 카톡 상담",
-  };
-  if (step === "done") return {
-    title: "접수됐어요 ✅",
-    text: `${summary(c)}\n\n담당자가 ${c.photos ? "사진을 보고 " : "내용을 확인하고 "}${CONTACT_WITHIN} 연락드릴게요.\n카톡으로 바로 상담하시려면\n아래 버튼을 눌러 주세요.`,
-    choices: [{ label: "처음으로", message: "처음으로", pick: "restart" }],
-    button: "담당자와 카톡 상담",
-    call: true,
-  };
-  // 요약 카드에서 바로 번호를 받음 — "번호 남기기"를 한 번 더 누르는 단계 없이
+  // 마지막 — 상담원 연결 버튼을 누르고 성함·연락처를 보내면 그 메시지로 담당자에게 알림이 감 (챗봇에 적은 연락처는 알림이 가지 않음)
   return {
-    title: "3/3 · 연락처를 알려 주세요",
+    title: c.contact ? "5/5 · 담당자에게 보내 주세요" : "5/5 · 성함과 연락처만 남았어요",
     text: [
       summary(c),
-      `담당자가 ${c.photos ? "사진을 보고 " : "내용을 확인하고 "}수리 방법과 비용을 알려드릴게요.\n${PHONE_ASK}`,
-      PHONE_CONSENT,
+      c.contact
+        ? `연락처는 받아 뒀어요. 아래 버튼을 누르고 ‘접수’라고 한 번만 보내 주시면 담당자에게 바로 알림이 가요. ${CONTACT_WITHIN} 연락드릴게요.`
+        : `아래 버튼을 누르고 성함과 연락처를 보내 주세요. 담당자가 바로 확인하고 ${CONTACT_WITHIN} 연락드려요.\n예) 김지수 010-1234-5678`,
+      SEND_CONSENT,
     ].join("\n\n"),
-    choices: [...edits, sendPhoto("📷 사진 추가")],
-    button: "번호 없이 카톡 상담",
+    choices: [
+      { label: "품목 바꾸기", message: "품목 바꿀게요", pick: "edit:item" },
+      { label: "증상 고치기", message: "증상 고칠게요", pick: "edit:symptom" },
+      { label: "지역 바꾸기", message: "지역 바꿀게요", pick: "edit:area" },
+      sendPhoto("📷 사진 추가"),
+    ],
+    button: c.contact ? "담당자에게 보내기" : SEND_BUTTON,
+    call: true,
   };
 }
 
@@ -242,7 +277,7 @@ function skippedGuide(c: Conversation) {
   return `${guide.overview}\n💰 ${SHORT_PRICE[c.service] ?? PRICE_ANSWER[c.service] ?? guide.cost}`;
 }
 
-/** 정해진 답이 없을 때 — 묻는 말이면 담당자가 답한다고, 사정을 적은 말이면 전해 둔다고 함 (고객이 쓴 말은 접수 메모에 남음) */
+/** 정해진 답이 없을 때 — 묻는 말이면 담당자가 답한다고, 사정을 적은 말이면 전해 둔다고 함 (고객이 쓴 말은 담당자 채팅에 그대로 남음) */
 /** 묻는 말인지 — "냄새가 나요", "삐딱하게 붙어 있어요"처럼 증상을 말한 문장은 묻는 말로 보지 않음 */
 export function isQuestion(utterance: string) {
   const t = utterance.replace(/\s+/g, "");
@@ -262,7 +297,7 @@ export function replyByKind(kind: string, c: Conversation, utterance: string): R
   // 맞장구는 "네 알겠어요"처럼 정말 맞장구일 때만 — "사장님 바꿔 주세요", "이사 중이라서요"는 아님
   const acknowledging = /^(?:아|음|오|그럼)?(?:네|넵|넹|예|응|좋|괜찮|알겠|알았|감사|고마|ㅇㅋ|오케|ok|그렇|아하|맞아|맞네|ㅎ|ㅋ)/i.test(text.replace(/[.,~…!·]+/g, "")) && !/주세요|해줘|바꿔|진행|할게|이라서|중이|인데|해서/.test(text);
   if (kind === "agree" && acknowledging && !/됐어|됐습니다|안할|필요없|그만|싫/.test(text)) return { lead: "언제든 편하게 물어보세요 🙂" };
-  if (kind === "later" && /나중|다음|이따|있다가|다녀와|갔다|와서|하고|보고|퇴근|생각|상의|물어|여쭤|연락드릴|올게|다시|주말|내일|바빠|바쁘|정신없/.test(text)) return c.submitted ? { lead: `네, 담당자가 ${CONTACT_WITHIN} 연락드릴게요 🙂`, quiet: true } : { lead: "네, 편하실 때 이 채팅에 다시 말 걸어 주세요 🙂", quiet: true };
+  if (kind === "later" && /나중|다음|이따|있다가|다녀와|갔다|와서|하고|보고|퇴근|생각|상의|물어|여쭤|연락드릴|올게|다시|주말|내일|바빠|바쁘|정신없/.test(text)) return { lead: "네, 편하실 때 이 채팅에 다시 말 걸어 주세요 🙂", quiet: true };
   if (kind === "returning") return { lead: "다시 찾아 주셔서 감사해요. 지난 상담이나 작업 이야기는 담당자와 바로 이어서 하실 수 있어요.", handoff: true };
   return null;
 }
@@ -298,7 +333,6 @@ export function fallback(c?: Conversation, utterance = "", about = ""): Reply {
   const asking = !utterance || isQuestion(utterance);
   const topicWords = cleanTopic(about, utterance);
   const named = c && namesPickedItem(c, topicWords) ? "" : topicWords;
-  if (c?.submitted && !asking) return { lead: AFTER_FILED_NOTE, handoff: true };
   // 고치는 일을 물을 때만 "사진을 보고" — "몇 분이 오세요?" 같은 질문은 사진과 상관없음
   const aboutRepair = /수리|교체|고치|고쳐|리폼|천갈이|보수|시공|작업|되나요|돼요|하나요|가능|도되|도돼/.test(utterance.replace(/\s+/g, ""));
   if (asking) return { lead: `${named ? topic(named) : "그건"} 담당자가 ${c?.noPhoto || !aboutRepair ? "확인해서" : "사진을 보고"} 알려드려요.` };
@@ -314,9 +348,17 @@ const greetings = new Set(["안내", "사용안내", "help", "안녕", "안녕�
 function applyPick(pick: string, c: Conversation): Reply | null {
   const [kind, value = ""] = pick.split(":");
   if (kind === "item" && isItem(value)) {
+    if (c.service !== value) c.symptom = null;
     c.service = value;
     c.otherLabel = null;
     return { lead: skippedGuide(c) };
+  }
+  if (kind === "symptom" && c.service) {
+    const label = SYMPTOMS[c.service][Number(value)];
+    if (label) {
+      c.symptom = label;
+      return {};
+    }
   }
   if (kind === "area" && (AREAS as readonly string[]).includes(value)) {
     c.area = value === "그 외 지역" ? "other" : "metro";
@@ -325,67 +367,43 @@ function applyPick(pick: string, c: Conversation): Reply | null {
   }
   if (pick === "photo:skip") {
     c.noPhoto = true;
-    return { lead: "괜찮아요. 사진 없이도 상담할 수 있어요." };
+    return { lead: c.photos ? `좋아요. 보내 주신 ${c.photos}장으로 볼게요.` : "괜찮아요. 사진 없이도 상담할 수 있어요." };
   }
   if (pick === "photo:first") return { lead: `좋아요. ${HOW_TO_SEND_ANY}\n여러 장을 한 번에 골라도 돼요.`, hidePick: "photo:first" };
-  if (pick === "phone:start" && readyToSubmit(c)) {
-    c.phoneAsked = true;
-    c.intakeId ??= randomUUID();
-    return {};
-  }
-  if (pick === "phone:skip") {
-    c.phoneAsked = false;
-    // 사진이나 품목·지역을 받았으면 이미 접수함에 올라가 있음
-    const filed = c.photos > 0 || Boolean(c.service && c.noPhoto && c.area);
-    return { lead: filed ? "좋아요. 지금까지 내용은 담당자에게 넘겨 뒀어요. 카톡으로 이어서 안내해 드릴게요." : "좋아요. 담당자가 카톡으로 이어서 안내해 드릴게요.", handoff: true };
-  }
-  if (pick === "photo:more") {
-    c.phoneAsked = false;
-    return { lead: `${HOW_TO_SEND_ANY}\n받는 대로 바로 확인할게요.` };
-  }
-  // 내용을 고치면 요약 카드부터 다시 보여줌
+  if (pick === "photo:more") return { lead: `${HOW_TO_SEND_ANY}\n받는 대로 바로 확인할게요.` };
+  // 내용을 고치면 그 단계 카드부터 다시 보여줌
   if (pick === "edit:item") {
     c.service = null;
     c.otherLabel = null;
-    c.phoneAsked = false;
+    c.symptom = null;
+    return {};
+  }
+  if (pick === "edit:symptom") {
+    c.symptom = null;
     return {};
   }
   if (pick === "edit:area") {
     c.area = null;
     c.areaLabel = null;
-    c.phoneAsked = false;
     return {};
   }
   return null;
 }
 
-/** 접수를 마친 뒤 새로 적은 말·사진은 접수에 붙지 않음 — "전해 둘게요" 대신 담당자 채팅으로 이어 줌 */
-const AFTER_FILED_NOTE = "접수 뒤에 더하실 말씀은 담당자 채팅에 남겨 주세요. 바로 확인해요.";
-
 /**
- * 접수 뒤 일 — 이번 대화에서 접수를 마쳤거나(filed), 대화가 비어 있는데(fresh: 30분 지나 상태가 사라진 채 다시 찾아온 고객)
- * 취소·번호 변경·연락 시간을 물으면 접수를 아는 담당자에게 바로 이어 줌
+ * 다시 찾아온 고객 — 대화가 비어 있는데(fresh: 30분 지나 상태가 사라진 채 다시 찾아온 고객) 취소·번호 변경·연락 시간을 물으면
+ * 지난 대화를 아는 담당자에게 바로 이어 줌. 아직 연락처를 보내기 전이면 연락 약속만 알려 줌
  */
-function afterFiled(text: string, utterance: string, attached: boolean, filed: boolean, fresh: boolean): Reply | null {
+function afterSent(text: string, fresh: boolean): Reply | null {
   const contactWhen = (/언제|몇시|몇분|얼마나|금방|아직|기다/.test(text) && /연락|전화|답장|답변|회신|답(?:이|은)?(?:와|오|주)/.test(text) && !/하면|해도|드리면|걸면/.test(text))
     || /(?:연락|전화|답장|회신)(?:이|은|가|는)?(?:안와|안오|없|못받)/.test(text)
     || /(?:오늘|바로|빨리)(?:안에|중에|중|내로)?(?:연락|전화|답장|회신)(?:가능|되|돼|올까|오나|주시나|주실수|줄수|와요|받을수|받을까)/.test(text);
-  if (!filed && !fresh) return contactWhen ? { lead: `접수를 마치면 담당자가 ${CONTACT_WITHIN} 연락드려요.` } : null;
-  if (filed && (attached || /사진.{0,4}(?:더|추가|보낼|보내|올릴|올려|첨부)|사진(?:을|도)?다시/.test(text))) {
-    return { lead: "접수 뒤 사진은 담당자 채팅으로 보내 주세요. 바로 볼 수 있어요.", handoff: true };
-  }
-  // 이번 대화에서 접수했으면 그만두겠다는 말은 모두 취소로, 다시 찾아온 고객은 "접수 취소"처럼 분명히 말할 때만
-  const cancel = filed ? /취소|안할래|안할게|안할께|안해요|필요없|안해도돼/ : /(?:접수|예약|상담|신청|방문|견적)(?:을|를|은|는|도|좀|건)?취소|취소.{0,3}(?:접수|예약|상담|신청)/;
-  if (cancel.test(text)) return { lead: "접수 취소는 담당자가 바로 도와드려요.", handoff: true };
-  if (filed && /^(?:됐어요|됐습니다|그만|됐어)$/.test(text)) return { lead: `네, 담당자가 ${CONTACT_WITHIN} 연락드릴게요 🙂` };
-  if ((filed && readPhoneNumber(utterance)) || /(?:번호|연락처).{0,6}(?:잘못|틀|바꾸|바꿔|바꿀|변경)|다른(?:번호|연락처|전화)/.test(text)) {
+  if (!fresh) return contactWhen ? { lead: `마지막에 성함과 연락처를 보내 주시면 담당자가 ${CONTACT_WITHIN} 연락드려요.` } : null;
+  if (/(?:접수|예약|상담|신청|방문|견적)(?:을|를|은|는|도|좀|건)?취소|취소.{0,3}(?:접수|예약|상담|신청)/.test(text)) return { lead: "접수 취소는 담당자가 바로 도와드려요.", handoff: true };
+  if (/(?:번호|연락처).{0,6}(?:잘못|틀|바꾸|바꿔|바꿀|변경)|다른(?:번호|연락처|전화)/.test(text)) {
     return { lead: "새 번호는 담당자 채팅으로 알려 주세요. 바로 바꿔 드려요.", handoff: true };
   }
-  if (contactWhen) {
-    return filed
-      ? { lead: `담당자가 ${CONTACT_WITHIN} 남겨 주신 번호로 연락드려요.\n급하시면 ${PHONE_NUMBER}로 바로 전화하셔도 돼요.` }
-      : { lead: `접수하셨다면 담당자가 ${CONTACT_WITHIN} 연락드려요.\n아직 연락이 없으면 담당자에게 바로 물어봐 주세요.`, handoff: true };
-  }
+  if (contactWhen) return { lead: `성함과 연락처를 보내 주셨다면 담당자가 ${CONTACT_WITHIN} 연락드려요.\n아직 연락이 없으면 담당자에게 바로 물어봐 주세요.`, handoff: true };
   return null;
 }
 
@@ -418,48 +436,39 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return { handoff: true };
   }
   const fresh = !c.service && !c.photos && !c.noPhoto && !c.area;
-  const later = afterFiled(text, utterance, attached, c.submitted, fresh);
+  const later = afterSent(text, fresh);
   if (later) return later;
   // "답장이 왜 이렇게 늦어요" — 사과하고 담당자에게 바로 이어 줌
   if ((/(?:답장|답변|답|응답|연락|회신)(?:이|은|가|는)?.{0,6}(?:늦어|늦네|느려|느리|안와|안오)/.test(text) || /(?:답장|답변|응답|회신|연락)(?:이|은|가|는|도)?.{0,4}(?:없어|없네|없나|없음)|(?:보냈|기다렸|기다리|아직|왜).{0,10}답(?:이|은|도)?(?:없|안)/.test(text)) && !/언제|몇시/.test(text)) {
     return { lead: "기다리게 해서 죄송해요.", handoff: true };
   }
   // "그냥 다른 데 알아볼게요" — 붙잡지 않음
-  if (!c.submitted && /다른(?:데|곳|업체)(?:를|도|에서|좀)?(?:알아볼|알아보|찾아볼|해볼|할게|갈게)/.test(text)) {
+  if (/다른(?:데|곳|업체)(?:를|도|에서|좀)?(?:알아볼|알아보|찾아볼|해볼|할게|갈게)/.test(text)) {
     return { lead: "네, 비교해 보시고 편하실 때 다시 말 걸어 주세요 🙂", quiet: true };
   }
   // "그냥 제가 직접 고쳐볼까 싶기도 해요" — 붙잡지 않고, 어려우면 다시 오시라고만
-  if (!c.submitted && /(?:제가|내가|혼자|직접)(?:직접)?(?:고쳐|수리해|해|갈아|바꿔|붙여|손봐)(?:볼까(?:싶|해|하)|보려(?:고|구)|봐야겠|볼게|볼래|보고싶)/.test(text) && !/[?？]/.test(utterance)) {
+  if (/(?:제가|내가|혼자|직접)(?:직접)?(?:고쳐|수리해|해|갈아|바꿔|붙여|손봐)(?:볼까(?:싶|해|하)|보려(?:고|구)|봐야겠|볼게|볼래|보고싶)/.test(text) && !/[?？]/.test(utterance)) {
     return { lead: "네, 해 보시다가 어려우면 언제든 이 채팅에 다시 말 걸어 주세요 🙂", quiet: true };
   }
   // "이 채팅 계속 열어둬야 해요?"
   if (/(?:채팅|창|카톡|대화)(?:방|창)?(?:을|은)?(?:계속)?(?:열어|켜|띄워)(?:둬|놔|두어|놓아)|(?:채팅|창|대화)(?:방|창)?(?:을|은)?(?:닫아도|나가도|꺼도)/.test(text)) {
-    return { lead: c.submitted ? `창을 닫으셔도 돼요. 담당자가 ${CONTACT_WITHIN} 남겨 주신 번호로 연락드려요.` : "창을 닫으셔도 돼요. 번호까지 남겨 주시면 담당자가 연락드려요." };
+    return { lead: "창을 닫으셔도 돼요. 마지막에 성함과 연락처를 보내 주시면 담당자가 연락드려요." };
   }
   // 그만두겠다는 말에는 붙잡지 않고 언제든 다시 이어갈 수 있다고만 함 (번호까지 남긴 뒤라면 취소는 담당자가 도움)
   if (/^(?:그냥|일단|음|아|아니|그럼|그러면|저는|전|이제|됐어요|됐고)*(?:안할래요|안할게요|안할께요|안해요|안할래|됐어요|됐습니다|그만|그만할게요|그만할래요|그만둘게요|취소|취소할게요|취소해주세요|(?:상담|접수|예약|신청)(?:은|을|도|좀)?취소(?:할게요|할께요|할래요|해주세요|해줘요|요|하고싶어요|하겠습니다)?|필요없어요|안해도돼요|안해도될것같아요|안해도될것같네요|안해도될듯(?:해요|요)?|안할것같아요|안할듯(?:해요|요)?|필요없을것같아요|필요없을듯(?:해요|요)?|관둘게요|관둘래요|그만둘래요|다음에할게요|나중에할게요|나중에다시할게요|생각해볼게요|생각좀해볼게요|좀더생각해볼게요)(?:그냥|이제|요)?$/.test(text)) {
-    if (c.submitted) return { lead: "접수 취소는 담당자가 바로 도와드려요.", handoff: true };
     return { lead: "알겠어요. 다시 필요하실 때 언제든 말 걸어 주세요 🙂", quiet: true, stopped: true };
   }
 
-  // ── 번호를 보내면 접수 (번호는 상담 상태에 담지 않고 바로 접수로 넘김) ──
+  // ── 연락처 — 챗봇에 적어도 담당자에게 알림이 가지 않음. 받았다는 것만 기억하고(번호는 담지 않음) 마지막 카드에서 연결 버튼을 누르게 함 ──
   const phone = attached ? null : readPhoneNumber(utterance);
-  if (phone) {
-    if (readyToSubmit(c)) {
-      c.phoneAsked = true;
-      c.intakeId ??= randomUUID();
-      return { submitPhone: phone };
-    }
-    if (c.submitted) return { lead: `번호를 바꾸시려면 담당자에게 알려 주세요. 급하시면 ${PHONE_NUMBER}로 전화 주세요.` };
-    return { lead: "번호는 마지막 단계에서 다시 받을게요." };
+  if (phone) c.contact = true;
+  // 마지막 카드에서 자릿수가 모자라거나 남는 번호는 다시 물음
+  if (!phone && nextStep(c) === "send" && !attached && looksLikePhoneAttempt(utterance)) {
+    return { lead: "번호 자릿수가 맞지 않아요. 다시 한 번 확인해 주세요.\n예) 김지수 010-1234-5678" };
   }
-  // 번호를 받는 단계(요약 카드·번호 카드)에서 자릿수가 모자라거나 남는 번호는 다시 물음
-  if ((nextStep(c) === "phone" || nextStep(c) === "confirm") && !attached && looksLikePhoneAttempt(utterance)) {
-    return { lead: "번호 자릿수가 맞지 않아요. 다시 한 번 확인해 주세요.\n예) 010-1234-5678" };
-  }
-  // 번호 단계에서 이름만 보내면 번호와 함께 다시 받음 ("김지수"를 동네 이름이나 질문으로 읽지 않게)
-  if ((nextStep(c) === "phone" || nextStep(c) === "confirm") && !attached && !/\d/.test(utterance) && utterance.trim().length <= 12 && readCustomerName(utterance)) {
-    return { lead: "번호와 성함을 한 번에 적어 주시면 접수를 마칠게요.\n예) 010-1234-5678 김지수" };
+  // 마지막 카드에서 이름만 보내면 연결 버튼을 누른 뒤 번호와 함께 보내 달라고 함 ("김지수"를 동네 이름이나 증상으로 읽지 않게)
+  if (!phone && nextStep(c) === "send" && !attached && !/\d/.test(utterance) && utterance.trim().length <= 12 && readCustomerName(utterance)) {
+    return { lead: `아래 ‘${SEND_BUTTON}’를 누른 뒤 성함과 연락처를 함께 보내 주세요 🙂` };
   }
 
   if (/다른품목|품목(?:을)?바꿀|품목변경|잘못골랐/.test(text)) return applyPick("edit:item", c);
@@ -470,8 +479,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return applyPick(c.service ? "photo:more" : "photo:first", c);
   }
   if (/^사진(?:부터|먼저)(?:보낼게요|보낼께요|보낼게|보내도되나요)?$/.test(text)) return applyPick("photo:first", c);
-  if (/^(?:번호|전화번호|연락처)(?:남길게요|남길께요|남기기|남길게|드릴게요)$/.test(text)) return applyPick("phone:start", c) ?? {};
-  if (/^(?:그냥|번호없이|번호는됐고)?(?:카톡|카카오톡|채팅)으로만?(?:상담|할게요|할께요|해주세요|해요|얘기)/.test(text)) return applyPick("phone:skip", c);
+  if (/^(?:번호|전화번호|연락처)(?:남길게요|남길께요|남기기|남길게|드릴게요)$/.test(text)) {
+    return { lead: nextStep(c) === "send" ? `아래 ‘${SEND_BUTTON}’를 누르고 보내 주세요 🙂` : "연락처는 마지막 단계에서 받을게요 🙂" };
+  }
+  if (/^(?:그냥|번호없이|번호는됐고)?(?:카톡|카카오톡|채팅)으로만?(?:상담|할게요|할께요|해주세요|해요|얘기)/.test(text)) return { lead: "좋아요. 담당자가 카톡으로 이어서 안내해 드릴게요.", handoff: true };
 
   // ── 고객이 준 정보는 순서와 상관없이 먼저 채움 ──
   const before = nextStep(c);
@@ -481,12 +492,12 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (attached) {
     c.photos = Math.min(c.photos + attachedCount, 99);
     consumed = true;
-  } else if (reportedPhoto && !c.photos && !c.submitted) {
+  } else if (reportedPhoto && !c.photos) {
     c.photos = 1;
     consumed = true;
   }
   // "사진은 이따 보낼게요", "지금 바빠서 나중에 사진 보낼게요" 모두 사진 없이 이어 감 (사진은 나중에 보내도 됨)
-  const unavailable = !attached && !c.submitted && /사진.{0,8}(?:없|못|어려|나중|이따|힘들)|(?:나중에|이따|있다가|퇴근하고|집에가서).{0,4}사진/.test(text);
+  const unavailable = !attached && /사진.{0,8}(?:없|못|어려|나중|이따|힘들)|(?:나중에|이따|있다가|퇴근하고|집에가서).{0,4}사진/.test(text);
   if (unavailable) {
     c.noPhoto = true;
     consumed = true;
@@ -508,17 +519,17 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const known = spotted && c.service && spotted !== c.service && ownWord?.test(text) && !instead && !/바꿔|바꿀/.test(text) ? null : spotted;
   // '기타 가구'를 고른 뒤 "식탁 다리가 흔들려요"처럼 가구 이름을 말하면 그 이름으로 받음 (함께 볼 다른 가구로 보지 않음)
   const namedOther = c.service === "other" && !c.otherLabel && !findKnownItem(text) ? FURNITURE.exec(plainText(text))?.[1] : undefined;
-  const found: { item: Item; label?: string } | null = c.submitted ? null : !c.service ? findItem(text)
+  const found: { item: Item; label?: string } | null = !c.service ? findItem(text)
     : known ? { item: known } : /^기타(?:가구|문의)?$/.test(text) ? { item: "other" }
     : namedOther ? { item: "other", label: namedOther.replace(/^(?:tv|티비)장$/, "TV장") } : null;
   const changedFrom = c.service;
-  // "의자랑 소파 둘 다요"처럼 여러 가구를 말하면 첫 가구로 진행하고 나머지도 받았다고 알려 줌 (고객이 쓴 말은 접수 메모에 남음)
+  // "의자랑 소파 둘 다요"처럼 여러 가구를 말하면 첫 가구로 진행하고 나머지도 받았다고 알려 줌 (고객이 쓴 말은 담당자 채팅에 그대로 남음)
   const parts = utterance.split(/이랑|랑|하고|그리고|및|,|\/|(?<=[가-힣])[와과]\s|(?<=[었았했])고\s/);
   const partName = (part: string) => FURNITURE.exec(plainText(part).replace(/\s+/g, ""))?.[1] ?? (findKnownItem(part) ? itemLabel(findKnownItem(part) as Item) : null);
   // 품목을 정한 뒤 "식탁하고 의자 6개요"처럼 가구를 더 말해도 받아 둠 (지금 품목과 같은 이름은 뺌)
   // 품목을 정한 뒤에는 "식탁도", "의자랑"처럼 더한다는 말이 있을 때만 다른 가구로 받음 ("가죽 소파 색 바꾸고 싶어요"의 소파는 고칠 대상)
   const adds = /도|랑|하고|그리고|같이|함께|및|,/.test(text);
-  const alsoItems = !c.submitted && (found || (c.service && !asking && adds)) ? [...new Set((found ? parts.slice(1) : parts).map(partName)
+  const alsoItems = (found || (c.service && !asking && adds)) ? [...new Set((found ? parts.slice(1) : parts).map(partName)
     .filter((name): name is string => typeof name === "string" && name !== (found ? found.label : c.otherLabel) && !(c.service && (itemName(c).includes(name) || OWN_WORD[c.service]?.test(name)))
       // 상부장·하부장의 선반은 장의 한 부분
       && !(name === "선반" && (c.service === "upper" || c.service === "lower" || c.service === "doors"))
@@ -537,7 +548,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const acks: string[] = [];
   const area = findArea(utterance);
   let place: string | null = null;
-  if (area && !c.submitted) {
+  if (area) {
     c.area = area.kind;
     // "인천 서구"처럼 짧게 지역만 적었으면 구·동까지 남김 (숫자가 섞인 상세 주소는 남기지 않음)
     const spoken = utterance.trim().replace(/\s+/g, " ").replace(/(?:이요|이에요|예요|입니다|요)$/, "");
@@ -551,7 +562,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     }
     place = c.areaLabel;
     consumed = true;
-  } else if (!attached && !found && !c.submitted && (!c.area || before === "area")) {
+  } else if (!attached && !found && (!c.area || before === "area")) {
     // 목록에 없는 동네 이름(예: 가정동이요)도 받아 둠 — 지역을 이미 받았으면 "홍길동"처럼 동·구로 끝나는 이름으로 덮어쓰지 않음
     const named = PLACE_ONLY.exec(utterance.trim())?.[1];
     if (named && !NOT_PLACE.test(named)) {
@@ -561,13 +572,32 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
       consumed = true;
     }
   }
-  if (place && before !== "area" && nextStep(c) !== "confirm") acks.push(`📍 ${place}${ro(place)} 받아 둘게요.`);
+  // 증상 — 증상 단계에서 묻지 않고 적은 말, 또는 어느 단계에서든 "문짝이 물에 불어 부풀었어요"처럼 손상을 말한 문장을 받아 둠
+  // (지역·사진·연락처만 보낸 말, 맞장구, 나중에 하겠다는 말은 증상으로 보지 않음. 묻는 말은 가구 이름과 손상이 함께 있을 때만)
+  if (found && changedFrom && changedFrom !== c.service) c.symptom = null;
+  const questionLike = asking || isQuestion(utterance);
+  const describes = !/사진|화질/.test(text) && (questionLike
+    ? PROBLEM.test(text) && (Boolean(found) || FURNITURE.test(plainText(text)) || Boolean(c.service && OWN_WORD[c.service]?.test(text)))
+    : PROBLEM.test(text) || WISH.test(text));
+  const answersStep = before === "symptom" && !questionLike && !place && !unavailable && !(found && text.length <= 8)
+    && /[가-힣]{2}/.test(text) && !NOT_SYMPTOM.test(text) && !greetings.has(text);
+  // 한 번에 "김지수 010-… 인천 서구 상판에 금이 갔어요"처럼 적으면 연락처와 지역은 빼고 증상만 남김 (이름·번호는 상태에 담지 않음)
+  const symptomText = withoutContact(place ? utterance.replace(place, " ") : utterance);
+  if (!c.symptom && !attached && /[가-힣]{2}/.test(symptomText) && (answersStep || (describes && symptomText.replace(/\s+/g, "").length >= 4))) {
+    c.symptom = symptomText.length > MAX_SYMPTOM_LENGTH ? `${symptomText.slice(0, MAX_SYMPTOM_LENGTH - 1)}…` : symptomText;
+    consumed = true;
+    if (before === "symptom") acks.push("📝 증상 받아 둘게요.");
+  }
+  if (phone) consumed = true;
+  if (place && before !== "area" && nextStep(c) !== "send") acks.push(`📍 ${place}${ro(place)} 받아 둘게요.`);
   const tail = alsoItems.length ? `${alsoItems.map(also).join(", ")} 함께 적어 둘게요. 담당자가 같이 봐 드려요.` : undefined;
   const say = (lead?: string): Reply => ({ lead: [...acks, lead, tail].filter(Boolean).join("\n") || undefined, refresh: consumed || undefined });
+  // 연락처를 적었으면 받았다고만 하고 카드를 다시 띄움 — 아래 "연락처" 질문 답으로 새지 않게
+  if (phone) return say(nextStep(c) === "send" ? "연락처 받았어요 👍" : "📞 연락처 받아 둘게요.");
 
   // ── 중간 질문에는 한두 줄로 답하고 흐름은 그대로 ──
   const guide = c.service && c.service !== "other" ? services[c.service] : null;
-  // 장수는 오픈빌더 '사진 보내기' 블록 안내("한 번에 여러 장(최대 5장)")와 같게 말함 — 접수에는 MAX_INTAKE_PHOTOS장까지 붙음
+  // 장수는 오픈빌더 '사진 보내기' 블록 안내("한 번에 여러 장(최대 5장)")와 같게 말함
   if (!attached && /사진/.test(text) && /몇장까지|몇개까지|최대|제한|몇장보내|몇장올려|몇장까지/.test(text)) return say(`사진은 한 번에 ${PHOTOS_PER_SEND}장까지 골라 보내실 수 있어요. 두세 장이면 충분해요.`);
   if (!attached && /사진/.test(text) && /여러장|여러개|많이|더보내|추가로/.test(text) && /돼|되|가능|괜찮/.test(text)) {
     return say(`네, 한 번에 ${PHOTOS_PER_SEND}장까지 골라 보내셔도 돼요.`);
@@ -612,7 +642,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     if (/차시트|카시트|자동차|차량|운전석/.test(text)) return say("리스토리는 가구 가죽을 고쳐요. 차 시트도 되는지는 담당자가 사진을 보고 알려드려요.");
     return say("리스토리는 가구 가죽을 고쳐요. 지갑·가방 같은 소품도 되는지는 담당자가 사진을 보고 알려드려요.");
   }
-  // 번호를 어디에 쓰는지 — 3/3 카드의 동의 문구와 같은 사실만 말함
+  // 번호를 어디에 쓰는지 — 5/5 카드의 동의 문구와 같은 사실만 말함
   if (/개인정보/.test(text) || (/광고|스팸|마케팅|홍보/.test(text) && /(?:문자|전화|연락|메시지|카톡|광고)(?:가|이|도)?(?:와|오|올|보내|받)/.test(text))) {
     return say("아니요, 번호는 상담 연락과 방문 일정 안내에만 써요.");
   }
@@ -655,7 +685,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say("작업 전에 치워 둘 것은 방문 날짜를 정할 때 담당자가 알려드려요.");
   }
   if (text.length <= 12 && !asking && /고마워|고맙|감사|땡큐|thank/.test(text)) {
-    return say(c.submitted ? `천만에요 🙂 담당자가 ${CONTACT_WITHIN} 연락드릴게요.` : "천만에요 🙂 궁금한 게 생기면 언제든 말씀해 주세요.");
+    return say("천만에요 🙂 궁금한 게 생기면 언제든 말씀해 주세요.");
   }
   // "너 사람이야?", "실제 직원분 계세요?" — AI라고 밝히고 사람 담당자에게 이어 줌
   if (!/몇/.test(text) && (/(?:사람|로봇|챗봇|봇|ai|기계|자동응답)(?:이야|이에요|예요|이세요|인가요|이니|맞아요|맞나요|맞죠|이지|야|임|이냐)/i.test(text)
@@ -664,9 +694,9 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return { ...say("저는 리스토리 AI 상담사 리사예요. 사진과 내용을 받아 두면 사람 담당자가 이어서 연락드려요."), handoff: true };
   }
   if (/이시간|밤|새벽|늦게|주말|휴일|일요일/.test(text) && /답장|답변|답이|답해|답을|대답/.test(text)) {
-    return say(`네, 리사는 언제든 바로 답해요. 담당자는 접수를 마치면 ${CONTACT_WITHIN} 연락드려요.`);
+    return say(`네, 리사는 언제든 바로 답해요. 담당자는 성함과 연락처를 받으면 ${CONTACT_WITHIN} 연락드려요.`);
   }
-  if (!c.submitted && !asking && (/상의|생각해보|생각좀|고민해보|고민좀|알아보고|다시연락|연락드릴게|(?:나중|다음)에(?:할게|연락|다시|올게)|(?:물어보고|여쭤보고|얘기해보고|얘기하고|말해보고|의논하고)(?:올게|다시|연락|할게|말씀)|운전중|운전하고있|(?:이사|외출|출장|여행|회의|근무|수업|병원)(?:하는)?중(?:이라|이에요|이어서|이라서|인데)|밖이라서?(?:요)?$|^(?:지금|제가|요즘|오늘|좀|아)*(?:좀)?바빠서(?:요|그래요|그런데|나중에)?$|(?:이따|있다가|이따가)(?:할게|다시|연락|올게|말씀)|(?:퇴근하고|퇴근후에?|집에가서|들어가서|저녁에|주말에)(?:다시)?(?:올게|할게|연락|말씀|들어올)/.test(text) || (/고민(?:되|이네|이에요|이야|중)|생각중/.test(text) && !/색|자재|디자인|어떤|뭘로|무엇/.test(text)))) {
+  if (!asking && (/상의|생각해보|생각좀|고민해보|고민좀|알아보고|다시연락|연락드릴게|(?:나중|다음)에(?:할게|연락|다시|올게)|(?:물어보고|여쭤보고|얘기해보고|얘기하고|말해보고|의논하고)(?:올게|다시|연락|할게|말씀)|운전중|운전하고있|(?:이사|외출|출장|여행|회의|근무|수업|병원)(?:하는)?중(?:이라|이에요|이어서|이라서|인데)|밖이라서?(?:요)?$|^(?:지금|제가|요즘|오늘|좀|아)*(?:좀)?바빠서(?:요|그래요|그런데|나중에)?$|(?:이따|있다가|이따가)(?:할게|다시|연락|올게|말씀)|(?:퇴근하고|퇴근후에?|집에가서|들어가서|저녁에|주말에)(?:다시)?(?:올게|할게|연락|말씀|들어올)/.test(text) || (/고민(?:되|이네|이에요|이야|중)|생각중/.test(text) && !/색|자재|디자인|어떤|뭘로|무엇/.test(text)))) {
     // 나중에 하겠다는 말에는 붙잡지 않음 — 카드와 "사진을 보내 주시면" 한 줄을 다시 띄우지 않음
     const deciding = /상의|생각|고민|알아보|물어보|여쭤|의논|얘기해보|얘기하고|말해보/.test(text);
     return { ...say(deciding ? "네, 천천히 정하시고 편하실 때 이 채팅에 다시 말씀해 주세요 🙂" : "네, 편하실 때 이 채팅에 다시 말 걸어 주세요 🙂"), quiet: true };
@@ -688,7 +718,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (!asking && /(?:안|별로안)비싸(?:네|군|다|요|지|구)|비싸지않|(?:저렴|(?<!비)싸)(?:네|군|다|하네|해요|하다|하군)|가격(?:이)?괜찮|합리적이/.test(text) && !/안싸|안저렴/.test(text)) return say("다행이에요 🙂 최종 금액은 담당자가 사진을 보고 알려드려요.");
   if (/견적만|상담만|견적(?:받고|보고|만받고|받아보고|받은|본)(?:나서|난뒤에?|난후에?|뒤에?|후에?|서)?(?:안|결정|생각|정할|정해|진행|할지)|견적(?:을)?(?:먼저)?(?:받아보|받아|보)고(?:결정|생각|정할|진행|할지)|견적(?:받으면|받고|보고)(?:꼭|무조건|반드시|바로)|계약(?:을)?(?:바로|꼭|무조건|반드시)?(?:해야|하는거|안해도|안하면)|(?:비싸면|부담되면|마음에안들면|맘에안들면|안맞으면)(?:어떡|어떻게|안해도|취소|안할)|부담없이/.test(text)) return say("네, 견적을 보시고 진행할지 정하시면 돼요.");
   if (/다른(?:데|곳|업체)(?:서|에서)?.{0,6}견적|견적(?:을)?비교|다른(?:데|곳|업체)(?:는|은|에서는|서는|보다|랑|이랑|하고)?.{0,8}(?:\d+만|원|싸|싼|비싸|비싼|저렴|라던데|라고|하던데)/.test(text)) return say("다른 곳 견적이 있으면 이 채팅에 보내 주세요. 담당자가 보고 리스토리 견적을 알려드려요.");
-  if ((/견적(?:이|은|받는데|나오는데|받으려면)?(?:얼마나|언제|며칠)/.test(text) || /견적(?:을|은|이)?(?:오늘|바로|당일|빨리)|(?:오늘|바로|당일)(?:안에|중에|중)?견적/.test(text)) && !/유효|까지/.test(text)) return say(`사진과 번호를 남겨 주시면 담당자가 ${CONTACT_WITHIN} 연락드려 예상 비용을 알려드려요.`);
+  if ((/견적(?:이|은|받는데|나오는데|받으려면)?(?:얼마나|언제|며칠)/.test(text) || /견적(?:을|은|이)?(?:오늘|바로|당일|빨리)|(?:오늘|바로|당일)(?:안에|중에|중)?견적/.test(text)) && !/유효|까지/.test(text)) return say(`사진과 연락처를 남겨 주시면 담당자가 ${CONTACT_WITHIN} 연락드려 예상 비용을 알려드려요.`);
   // "엄마 대신 상담해도 돼요?" — "천 대신 인조가죽으로 해도 돼요?"는 사람 대신이 아님
   if (/(?:엄마|아빠|부모님|어머니|아버지|시댁|친정|가족|남편|아내|와이프|신랑|딸|아들|친구|지인|동생|언니|오빠|누나|형|할머니|할아버지|집주인|세입자|사장님|분)(?:을|를)?대신|대신(?:해서|상담|문의|신청|접수|연락)|대리(?:로|인)?(?:상담|문의|신청|접수)|(?:엄마|부모님|어머니|아버지|시댁|친정)(?:집|댁)/.test(text) && /상담|문의|신청|접수|해도/.test(text)) return say("네, 대신 상담하셔도 돼요.");
   // "천 대신 인조가죽으로 해도 돼요?" — 원단·소재 고르기는 상담 때
@@ -782,7 +812,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     if (c.service === "other") return say(`${topic(itemName(c))} 담당자가 ${c.noPhoto ? "확인하고" : "사진을 보고"} 예상 비용을 알려드려요.`);
     return say("품목마다 달라요. 어떤 가구인지 고르시면 바로 알려드릴게요.");
   }
-  // "토요일 오후에 와 주세요"처럼 원하는 때를 말하면 받았다고 답함 (고객이 쓴 말은 접수 메모에 남음)
+  // "토요일 오후에 와 주세요"처럼 원하는 때를 말하면 받았다고 답함 (고객이 쓴 말은 담당자 채팅에 그대로 남음)
   const when = /((?:오늘|내일|모레|이번\s?주|다음\s?주|주말|평일|[월화수목금토일]요일)(?:\s?[월화수목금토일]요일)?(?:\s?(?:오전|오후|저녁|아침|낮|\d{1,2}시(?:\s?반)?))?|\d{1,2}월\s?\d{1,2}일|(?:오전|오후)(?:\s?\d{1,2}시(?:\s?반)?)?)/.exec(utterance)?.[1];
   const visit = /방문|와(?:주|줄|도|요|서)|오(?:시|실|세요|셔|나요|면)|가능|시공|작업|일정|예약|괜찮|좋아요|좋겠|시간(?:이|은|만)?(?:돼|되|있|괜찮|비)/.test(text);
   const onlyWhen = when && text.replace(/(?:에|이요|요|이에요|예요|쯤|정도|으로|로)+$/, "") === when.replace(/\s/g, "");
@@ -791,12 +821,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   const statesTime = !/[?？]/.test(utterance) && /(?:만|밖에)(?:시간(?:이)?)?(?:돼요|되요|있어요|가능해요)$/.test(text);
   const askingWhen = !statesTime && (asking || /[?？]/.test(utterance) || /수있어요|실수있|될까|있을까/.test(text));
   if (when && !/사진/.test(text) && (visit || onlyWhen)) {
-    if (c.submitted) return say(`${askingWhen ? `${when} 방문이 되는지는` : "방문 날짜는"} 담당자가 연락드릴 때 함께 정해요.`);
     return say(askingWhen ? `${when} 방문이 가능한지 담당자가 확인해서 알려드려요.` : `${when} 방문으로 담당자에게 전해 둘게요.`);
   }
   // "주말에 상부장이 떨어졌어요"처럼 사정을 말한 문장은 방문 날짜 질문으로 보지 않음
   if (/언제|일정|예약|가능한날|방문시간|몇시|시간대|빨리|급해/.test(text) || (/오전|오후|주말|토요일|일요일|공휴일|저녁|오늘|내일|평일/.test(text) && visit)) {
-    if (c.submitted) return say("방문 날짜는 담당자가 연락드릴 때 함께 정해요.");
     if (/빨리|급해|급한|오늘|내일|당장/.test(text)) return say("담당자가 가장 빠른 방문 날짜를 알려드려요. 원하는 날이 있으면 편하게 적어 주세요.");
     return say("원하는 날을 편하게 적어 주세요. 방문 날짜는 담당자가 연락드릴 때 함께 정해요.");
   }
@@ -810,10 +838,10 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   // "상담 끝난 건가요?" — 지금 어디까지 왔는지 알려 줌
   if (asking && /(?:보낸|남긴|말씀드린|적은|보내드린)(?:내용|거|것|사진|글)?(?:을|를|은|는)?(?:다)?(?:확인|보셨|읽으셨|받으셨|보신)/.test(text)) {
-    return say(c.submitted ? `네, 접수됐어요. 담당자가 확인하고 ${CONTACT_WITHIN} 연락드려요.` : "아직 접수 전이에요. 번호까지 남겨 주시면 접수를 마치고 담당자가 확인해서 연락드려요.");
+    return say(`보내 주신 내용은 담당자 채팅에 그대로 남아요. 마지막에 성함과 연락처를 보내 주시면 담당자가 확인하고 ${CONTACT_WITHIN} 연락드려요.`);
   }
   if (asking && /(?:상담|접수|신청)(?:이|은|는|가)?(?:다)?(?:끝난|끝났|끝이|완료|된건|됐나|된거|됐어|되었|들어갔)/.test(text)) {
-    return say(c.submitted ? `네, 접수됐어요. 담당자가 ${CONTACT_WITHIN} 연락드려요.` : "아직 접수 전이에요. 번호까지 남겨 주시면 접수를 마치고 담당자가 연락드려요.");
+    return say("아직 접수 전이에요. 마지막에 성함과 연락처를 담당자에게 보내 주시면 접수가 끝나요.");
   }
   // "리스토리 처음 들어봐요", "뭐 하는 곳이에요?" — 사이트에 적힌 사실로 소개
   if (!asking && /처음(?:으로)?(?:연락|문의|톡|카톡|메시지|말씀)(?:드려|드립|해요|했어요|합니다|하네요|드리네요|이에요|예요|이네요)/.test(text)) return say("연락 주셔서 반가워요. 궁금한 건 편하게 물어보세요 🙂");
@@ -824,16 +852,16 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   if (/사진/.test(text) && /(?:카톡|카카오톡|채팅|여기|이곳|이채팅)(?:으로|로|에)/.test(text) && /보내|올리/.test(text) && asking) {
     return say(`네, 이 채팅으로 보내 주시면 돼요. ${HOW_TO_SEND_ANY}`);
   }
-  if (!asking && !c.submitted && /처음(?:이용|써|사용|해봐|이에요|이라|입니다|인데)|처음이(?:에요|라|용)/.test(text)) {
-    return say("반가워요 🙂 처음이셔도 어렵지 않아요. 사진, 지역, 번호만 차례로 남겨 주시면 돼요.");
+  if (!asking && /처음(?:이용|써|사용|해봐|이에요|이라|입니다|인데)|처음이(?:에요|라|용)/.test(text)) {
+    return say("반가워요 🙂 처음이셔도 어렵지 않아요. 아래 순서대로 하나씩 알려 주시면 돼요.");
   }
   // "좋아요 진행해 주세요", "그럼 부탁드릴게요"
   if (/^(?:네|넵|네네|좋아요|좋습니다|좋네요|괜찮네요|알겠어요|오케이|ㅇㅋ|그럼|그러면|그럼요)*(?:진행|시작)(?:해주세요|해주시면돼요|할게요|해요|부탁드려요|부탁해요|부탁드립니다|하겠습니다|해볼게요)$|^(?:네|넵|네네|좋아요|그럼|그러면)*(?:잘)?부탁(?:드려요|드립니다|드릴게요|해요|합니다)$/.test(text)) {
-    return say(c.submitted ? `네, 담당자가 ${CONTACT_WITHIN} 연락드릴게요 🙂` : "좋아요. 아래 순서대로 이어서 도와드릴게요.");
+    return say("좋아요. 아래 순서대로 이어서 도와드릴게요.");
   }
   // "오늘 저녁에 연락 주실 수 있어요?" — 원하는 시간은 받아 두고, 연락 약속은 정해 둔 사실만
   if (/(?:연락|전화)(?:을|좀)?(?:주실|줄수|주세요|주시면|해주실|해주세요|가능|받을수|주시나)/.test(text) && /오늘|내일|모레|저녁|오전|오후|아침|점심|주말|평일|\d{1,2}시/.test(text)) {
-    return say(c.submitted ? `원하시는 시간은 담당자에게 전해 둘게요. 담당자가 ${CONTACT_WITHIN} 연락드려요.` : `원하시는 시간은 담당자에게 전해 둘게요. 번호를 남겨 주시면 ${CONTACT_WITHIN} 연락드려요.`);
+    return say(`원하시는 시간은 담당자에게 전해 둘게요. 성함과 연락처를 보내 주시면 ${CONTACT_WITHIN} 연락드려요.`);
   }
   // "아까 상담했던 사람인데요" — 지난 대화는 담당자 채팅에서 이어 봄
   if (!asking && (/(?:아까|전에|예전에|저번에|어제|지난번에?)(?:도)?(?:상담|문의|채팅|연락)(?:했던|한|받은|드린|드렸던|했었던|했는데|했었는데)/.test(text)
@@ -864,9 +892,9 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     if (/고르|골라|선택|정할/.test(text) && (c.service === "chairs" || c.service === "sofa" || c.service === "leather")) return say("원단과 색은 담당자가 상담할 때 함께 안내해 드려요.");
     return say("부분 교체는 색 차이가 날 수 있어요. 기존 색과 광택에 가장 가까운 자재를 찾아 비교해 드려요.");
   }
-  // "의자 4개요"처럼 수량만 알려 주면 받아 둠 (고객이 쓴 말은 접수 메모에 남음) — AI가 "가능해요"로 확답하지 않게 정해진 답으로
+  // "의자 4개요"처럼 수량만 알려 주면 받아 둠 (고객이 쓴 말은 담당자 채팅에 그대로 남음) — AI가 "가능해요"로 확답하지 않게 정해진 답으로
   const count = /(\d{1,3}|열\s?(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉)|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|스물\s?(?:한|두|세|네|다섯)?|서른|마흔|쉰)\s?(?:개|짝|세트|조|칸|쪽)(?!으로|에|이\s?(?:기울|내려|처지|꺼))/.exec(utterance);
-  if (count && !/^한\s?쪽/.test(count[0]) && !c.submitted && !/[?？]/.test(utterance) && !/나요|까요|얼마|(?<!정)도(?:되|돼)|가능/.test(text)) {
+  if (count && !/^한\s?쪽/.test(count[0]) && !/[?？]/.test(utterance) && !/나요|까요|얼마|(?<!정)도(?:되|돼)|가능/.test(text)) {
     const unit = count[0].slice(count[1].length).trim();
     return say(`네, ${/\d/.test(count[1]) ? count[1] + unit : `${count[1]} ${unit}`} 모두 함께 봐 드릴게요. 수량은 담당자에게 전해 둘게요.`);
   }
@@ -876,7 +904,7 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   // "제 번호로 연락 주시면 돼요" — 카톡으로는 번호가 오지 않으므로 직접 남겨 달라고 함
   if (!readPhoneNumber(utterance) && /(?:제|내|저의|이)?번호로(?:연락|전화|문자)/.test(text)) {
-    return say(c.submitted ? `네, 남겨 주신 번호로 ${CONTACT_WITHIN} 연락드릴게요.` : "카톡으로는 번호가 저희에게 오지 않아요. 마지막 단계에서 번호를 남겨 주시면 담당자가 연락드려요.");
+    return say("카톡으로는 번호가 저희에게 오지 않아요. 마지막 단계에서 성함과 연락처를 보내 주시면 담당자가 그 번호로 연락드려요.");
   }
   // "비싸네요.." — 붙잡지 않고 견적을 보고 정하면 된다고만
   if (!asking && /^(?:아|음|헐|와|흠|ㅠ+|ㅜ+)*(?:좀|너무|생각보다|꽤|많이)?비싸(?:네요|다|네|요|군요|네용|네ㅠ+|요ㅠ+)?(?:ㅠ+|ㅜ+)?$/.test(text.replace(/[.,~…!]+/g, ""))) {
@@ -887,28 +915,25 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
     return say(`리스토리 대표번호는 ${PHONE_NUMBER}이에요. 바로 전화하셔도 돼요.`);
   }
   if (/전화(?:로)?(?:주세요|주실|줘|해주|부탁|상담|통화|받고|주시|드려도|요청|얘기|이야기|말씀|문의|설명)|통화(?:가능|하고|원해|해주|할수)|콜백/.test(text)) {
-    if (c.submitted) return say(`남겨 주신 번호로 담당자가 ${CONTACT_WITHIN} 전화드릴게요.`);
     // "전화로 얘기하고 싶어요", "통화하고 싶어요" — 사람과 바로 말하고 싶다는 뜻이라 걸 수 있는 번호부터
-    if ((/지금|바로|당장/.test(text) || /하고싶|원해|원합니다|할래|하고파|드리고싶/.test(text)) && /통화|전화/.test(text)) return say(`지금 바로 통화하시려면 ${PHONE_NUMBER}로 전화해 주세요. 번호를 남겨 주시면 담당자가 전화드려요.`);
-    const asked = nextStep(c) === "confirm" || nextStep(c) === "phone";
-    return say(asked ? "번호를 보내 주시면 담당자가 전화드릴게요." : "네, 담당자가 전화로 안내해 드릴게요. 번호는 마지막 단계에서 받아요.");
+    if ((/지금|바로|당장/.test(text) || /하고싶|원해|원합니다|할래|하고파|드리고싶/.test(text)) && /통화|전화/.test(text)) return say(`지금 바로 통화하시려면 ${PHONE_NUMBER}로 전화해 주세요. 연락처를 남겨 주시면 담당자가 전화드려요.`);
+    return say(nextStep(c) === "send" ? `아래 ‘${SEND_BUTTON}’를 누르고 연락처를 보내 주시면 담당자가 전화드릴게요.` : "네, 담당자가 전화로 안내해 드릴게요. 연락처는 마지막 단계에서 받아요.");
   }
   // 보증 내용은 오픈빌더 '제품 보증기간' 블록에 사장님이 적어 둔 것과 같게
   if (/(?:^|[^a-z])a\/?s(?:$|[^a-z])|애프터|보증|무상수리|사후관리|(?<!직접|같이|그냥|우리가|제가|내가)하자(?!는데|고|길래|면서|해서|니까|던데)|문제가?생기면|고장나면|다시(?:안)?(?:고장|처지|처져|떨어|꺼지|꺼져)|또(?:처지|처져|꺼지|꺼져|떨어)/.test(text)) {
     return say(warrantyLine(c, "다른 작업은 담당자가 견적과 함께 안내해 드려요."));
   }
   if (/주소|전화번호|연락처/.test(text)) {
-    const late = c.submitted || nextStep(c) === "confirm" || nextStep(c) === "phone";
+    const late = nextStep(c) === "send";
     return say(`상세 주소는 담당자가 방문 일정을 정할 때 여쭤봐요.${late ? "" : " 연락처는 마지막 단계에서 받아요."}`);
   }
 
   // ── 정보를 받았으면 확인 한 줄 + 다음 단계 ──
   if (attached || (reportedPhoto && consumed)) {
-    if (c.submitted) return { lead: "사진 받았어요. 접수 뒤에 보내신 사진은 담당자와 채팅할 때 함께 보내 주시면 바로 볼 수 있어요." };
     if (!c.service) return say("사진 받았어요 👍");
     // 고객이 "사진 보냈어요"라고만 하고 사진이 오지 않았으면 받았다고 단정하지 않음
     if (!attached) return say("보내 주신 사진은 담당자가 확인할게요.");
-    if (before === "photo") return say(`사진 ${c.photos}장 받았어요. 더 있으면 이어서 보내 주세요.`);
+    if (before === "photo") return say(c.photos >= PHOTOS_NEEDED ? `사진 ${c.photos}장 잘 받았어요 👍` : `사진 ${c.photos}장 받았어요 👍\n불편한 곳을 가까이 찍은 사진 1장만 더 보내 주세요.`);
     return say(c.photos > attachedCount ? `추가 사진도 받았어요 (모두 ${c.photos}장).` : `사진 ${c.photos}장 받았어요.`);
   }
   if (unavailable) return say(/나중|이따|있다가|퇴근|집에가서|들어가서|내일|저녁|주말/.test(text) ? "네, 사진은 편하실 때 이 채팅에 보내 주세요. 그동안 남은 것부터 여쭤볼게요." : "괜찮아요. 사진 없이도 상담할 수 있어요.");
@@ -936,7 +961,6 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
   }
   // 자모·영문만 친 말(예: ㅁㄴㅇㄹ, asdf)에는 아는 척 답하지 않음 — 아래에 지금 할 일을 한 줄로 다시 알려 줌
   if (!/[가-힣0-9]/.test(text) && /[ㄱ-ㅎㅏ-ㅣa-z]/.test(text) && text.length <= 20) return { lead: "제가 잘 알아듣지 못했어요." };
-  if (c.submitted && !/[?？]|나요|까요|되요|돼요|되나|가능|어떻|어떡|뭐|왜|얼마|언제|어디|있나/.test(text)) return { lead: AFTER_FILED_NOTE, handoff: true };
   return null;
 }
 
