@@ -56,6 +56,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: "2026-10-12",
     },
     {
+      path: "/golillaupper",
+      priority: 0.8,
+      changeFrequency: "weekly" as const,
+      lastModified: "2026-12-10",
+    },
+    {
       path: "/kitchen/sink-door",
       priority: 0.9,
       changeFrequency: "weekly" as const,
