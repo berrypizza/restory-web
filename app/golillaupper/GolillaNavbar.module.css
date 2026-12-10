@@ -1,0 +1,58 @@
+/* gisal.co.kr 네브바를 그대로 옮기고 이름만 golillaupper로 바꿨다 */
+.top {
+  --line: rgba(246, 242, 234, 0.1);
+  --sand: #cfc7b8;
+  --orange: #e8571a;
+
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  line-height: normal;
+  color: #f6f2ea;
+  background: rgba(15, 13, 11, 0.82);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+
+.in {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.home {
+  display: flex;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.back {
+  flex: none;
+  font-family: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--sand);
+  text-decoration: none;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 6px 12px;
+}
+
+.home:focus-visible,
+.back:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+@media (max-width: 380px) {
+  .in {
+    padding-inline: 16px;
+    gap: 8px;
+  }
+}

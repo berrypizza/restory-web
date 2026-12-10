@@ -1,0 +1,242 @@
+/* CTA: ">_" 터미널 창 (줄이 타이핑되고, 고르는 줄이 곧 버튼) */
+.cta {
+  padding: clamp(96px, 14vw, 160px) 20px;
+  background: var(--ink);
+}
+
+.term {
+  max-width: 760px;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid rgba(246, 242, 234, 0.12);
+  border-radius: 16px;
+  background: #15120f;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.4),
+    0 40px 100px rgba(0, 0, 0, 0.55),
+    0 0 120px rgba(232, 87, 26, 0.08);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(246, 242, 234, 0.08);
+  background: #1c1814;
+}
+
+.bar i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: rgba(246, 242, 234, 0.16);
+}
+
+.bar i:first-child {
+  background: var(--orange);
+}
+
+.bar span {
+  margin-left: 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.body {
+  padding: clamp(28px, 5vw, 48px) clamp(18px, 5vw, 48px) clamp(30px, 5vw, 44px);
+  font-family: var(--mono);
+}
+
+/* 한 줄씩 타이핑 */
+.line {
+  clip-path: inset(-10% 100% -10% 0);
+  transition: clip-path 0.7s steps(22, end) calc(var(--i) * 0.75s);
+}
+
+.on .line {
+  clip-path: inset(-10% -4% -10% 0);
+}
+
+h2.line {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: clamp(26px, 4.4vw, 44px);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  color: var(--ivory);
+}
+
+.prompt {
+  font-family: var(--mono);
+  font-weight: 600;
+  color: var(--orange);
+}
+
+.hint {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* 사진 2장: 터미널에서 이미지를 불러오듯 위에서부터 한 줄씩 그려진다 */
+.photos {
+  display: flex;
+  gap: 10px;
+  margin: 22px 0 0;
+}
+
+.photos figure {
+  width: min(48%, 200px);
+  margin: 0;
+}
+
+.photos span {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border: 1px solid rgba(246, 242, 234, 0.14);
+  border-radius: 10px;
+  clip-path: inset(0 0 100% 0);
+  transition: clip-path 0.9s steps(14, end) calc(var(--i) * 0.75s);
+}
+
+.photos figure + figure span {
+  transition-delay: calc(var(--i) * 0.75s + 0.35s);
+}
+
+.on .photos span {
+  clip-path: inset(0);
+}
+
+.photo {
+  object-fit: cover;
+}
+
+/* 두 번째 사진은 같은 현장을 가까이서 찍은 것처럼 */
+.close {
+  object-position: 35% 72%;
+  transform: scale(1.9);
+}
+
+.photos figcaption {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.2s ease calc(var(--i) * 0.75s + 0.9s);
+}
+
+.on .photos figcaption {
+  opacity: 1;
+}
+
+.opts {
+  display: grid;
+  gap: 8px;
+  margin: clamp(28px, 4vw, 36px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.opts a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 60px;
+  padding: 14px 16px;
+  border: 1px solid rgba(246, 242, 234, 0.14);
+  border-radius: 10px;
+  font-family: var(--sans);
+  font-size: clamp(17px, 2.2vw, 20px);
+  font-weight: 700;
+  color: var(--ivory);
+  text-decoration: none;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+/* 첫 줄(카톡)은 처음부터 골라진 상태처럼 */
+.opts li:first-child a {
+  border-color: var(--orange);
+  background: rgba(232, 87, 26, 0.14);
+}
+
+.opts a:hover,
+.opts a:focus-visible {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: #fff;
+}
+
+.key {
+  font-family: var(--mono);
+  font-weight: 600;
+  color: var(--orange);
+}
+
+.opts a:hover .key,
+.opts a:focus-visible .key {
+  color: #fff;
+}
+
+.opts em {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--orange);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  color: #fff;
+}
+
+.opts small {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.opts a:hover small {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.cursor {
+  margin: 22px 0 0;
+  font-size: 16px;
+  color: var(--orange);
+}
+
+.caret {
+  display: inline-block;
+  width: 10px;
+  height: 1.1em;
+  background: var(--orange);
+  vertical-align: -0.2em;
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line,
+  .photos span {
+    clip-path: none;
+    transition: none;
+  }
+
+  .caret {
+    animation: none;
+  }
+}

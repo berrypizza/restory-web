@@ -8,7 +8,8 @@ import s from "./customer.module.css";
 
 export default function Footer() {
   const path = usePathname();
-  if (path === "/request" || /^\/(admin|academy)(\/|$)/.test(path)) return null;
+  // 고릴라상부장은 자기 푸터(app/golillaupper/GolillaFooter)를 쓴다
+  if (path === "/request" || /^\/(admin|academy|golillaupper)(\/|$)/.test(path)) return null;
   return <footer className={s.footer}>
     <div className={s.wrap}>
       <div className={s.footerTop}>

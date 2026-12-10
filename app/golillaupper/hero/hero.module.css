@@ -1,0 +1,102 @@
+/* gisal.co.kr 첫 화면 히어로를 그대로 옮겼다 (사진 벽 + 가운데 큰 글자) */
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  height: calc(100svh - 55px);
+  min-height: 560px;
+  overflow: hidden;
+  background: var(--ink);
+}
+
+/* 사진 벽: 마우스·손가락으로 옆으로 끌어 돌릴 수 있다 */
+.wall {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.wall:active {
+  cursor: grabbing;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 글자 뒤를 어둡게, 위아래는 배경색으로 녹인다 */
+.shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 54% 40% at 50% 47%,
+      rgba(15, 13, 11, 0.8) 0%,
+      rgba(15, 13, 11, 0.5) 55%,
+      rgba(15, 13, 11, 0) 100%
+    ),
+    linear-gradient(
+      to bottom,
+      rgba(15, 13, 11, 0.6) 0%,
+      rgba(15, 13, 11, 0) 18%,
+      rgba(15, 13, 11, 0) 76%,
+      var(--ink) 100%
+    );
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+  margin-top: -4vh;
+  padding: 0 20px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: clamp(46px, 7.6vw, 112px);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  color: var(--ivory);
+  word-break: keep-all;
+  text-shadow: 0 4px 40px rgba(0, 0, 0, 0.45);
+}
+
+.line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.06em;
+}
+
+.line > span {
+  display: inline-block;
+  transform: translateY(110%);
+  animation: rise 1s cubic-bezier(0.2, 0.75, 0.2, 1) 0.1s forwards;
+}
+
+.line + .line > span {
+  animation-delay: 0.22s;
+}
+
+@keyframes rise {
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line > span {
+    transform: none;
+    animation: none;
+  }
+}

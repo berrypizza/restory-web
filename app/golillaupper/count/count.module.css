@@ -1,0 +1,118 @@
+/* 누적 시공 3,000+건: 점 3,000개(점 하나 = 시공 1건)에 불이 켜지고,
+   스크롤하면 점판으로 줌인되며 점이 하나하나 상부장 before 사진으로 바뀐다 */
+
+.label {
+  margin: 0 0 18px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--orange);
+}
+
+.lead {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: clamp(20px, 3vw, 30px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--sand);
+  word-break: keep-all;
+}
+
+.unit {
+  margin-left: 0.08em;
+  font-family: var(--sans);
+  font-size: 0.34em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ivory);
+}
+
+.plus {
+  color: var(--orange);
+}
+
+.dotsSection {
+  position: relative;
+  height: 320svh;
+  background: var(--ink);
+  text-align: center;
+}
+
+.dotStage {
+  position: sticky;
+  top: 55px;
+  height: calc(100svh - 55px);
+  min-height: 560px;
+  overflow: hidden;
+}
+
+.dotCanvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dotText {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: clamp(28px, 7vh, 72px);
+  padding: 0 20px;
+  pointer-events: none;
+}
+
+.tally {
+  margin: 14px 0 0;
+  font-family: var(--mono);
+  font-weight: 600;
+  font-size: clamp(64px, 14vw, 150px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--ivory);
+  font-variant-numeric: tabular-nums;
+}
+
+.legend {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--orange);
+  vertical-align: 0;
+}
+
+.dotLegend {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+}
+
+.dotCaption {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  margin: 0;
+  padding: 11px 18px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(246, 242, 234, 0.14);
+  border-radius: 999px;
+  background: rgba(15, 13, 11, 0.8);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--ivory);
+  white-space: nowrap;
+  pointer-events: none;
+}
