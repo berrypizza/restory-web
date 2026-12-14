@@ -38,12 +38,6 @@ const PHOTO_CTA = "사진으로 수리 범위·비용 확인";
 const SITE_URL = "https://www.restorystudio.co.kr";
 type SangbujangCase = (typeof cases)[number];
 
-const PRICE_EXAMPLES = [
-  { condition: "일반적인 처짐", price: "25만 원" },
-  { condition: "처짐·손상이 심한 경우", price: "30만 원" },
-  { condition: "추락한 상부장 수리", price: "35만 원" },
-];
-
 const CASE_COMPARISONS: Record<string, { before: string; after: string; summary: string }> = {
   "case-128": {
     before: "왼쪽 장이 처지고 상단이 벌어진 상태",
@@ -95,7 +89,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "상부장 수리 비용과 작업 시간은 어떻게 되나요?",
-    a: "상태별 비용 예시는 일반적인 처짐 25만 원, 처짐·손상이 심한 경우 30만 원, 추락한 상부장 수리 35만 원이며, 모두 부가세 별도입니다. 정액이나 최대 금액이 아닌 예시로, 상태와 파손 범위에 따라 달라질 수 있습니다. 필요한 작업과 최종 금액은 상담에서 확정하며, 확정한 금액은 이후 달라지지 않습니다.\n\n작업에는 상부장을 내린 뒤 고정 상태를 확인하고, 시공목과 약해진 부분을 보강한 후 재설치와 수평 조절을 진행하는 과정이 포함됩니다.\n\n일반적인 현장 작업 시간은 약 2시간으로, 상태와 작업 범위에 따라 달라질 수 있습니다. 방문일은 상담 후 조율합니다.",
+    a: "비용은 상부장 상태와 파손 범위에 따라 달라서, 보내주신 사진을 보고 먼저 안내합니다. 필요한 작업과 최종 금액은 상담에서 확정하며, 확정한 금액은 이후 달라지지 않습니다.\n\n작업에는 상부장을 내린 뒤 고정 상태를 확인하고, 시공목과 약해진 부분을 보강한 후 재설치와 수평 조절을 진행하는 과정이 포함됩니다.\n\n일반적인 현장 작업 시간은 약 2시간으로, 상태와 작업 범위에 따라 달라질 수 있습니다. 방문일은 상담 후 조율합니다.",
   },
   {
     q: "상담 후 추가금이 생기거나, 수리가 불가능하면요?",
@@ -193,7 +187,7 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
     <main data-service-id="sangbujang" data-service-keyword={keyword} className={`${s.page} ${display.variable}`}>
       <ServiceJsonLd
         name={region ? `${region} 싱크대 상부장 수리` : "싱크대 상부장 수리"}
-        description="처진 상부장의 고정 상태를 확인하고 보강·재설치합니다. 상태별 비용 예시: 일반 처짐 25만 원, 심한 처짐·손상 30만 원, 추락 수리 35만 원. 모두 부가세 별도이며 상태와 파손 범위에 따라 달라질 수 있습니다. 상담에서 최종 금액을 확정하며 이후 금액 변경과 수리 불가 시 비용은 없습니다."
+        description="처진 상부장의 고정 상태를 확인하고 보강·재설치합니다. 비용은 상태와 파손 범위에 따라 달라 사진 상담으로 먼저 안내합니다. 상담에서 최종 금액을 확정하며 이후 금액 변경과 수리 불가 시 비용은 없습니다."
         url={`${SITE_URL}/repair/${keyword || "sangbujang"}`}
         includeAggregateRating={false}
       />
@@ -262,37 +256,6 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
             <span className={s.grain} />
           </div>
         </div>
-
-        {/* 2. 비용 예시 */}
-        <section data-service-section="budget" id="upper-price-examples" aria-labelledby="upper-price-heading" className={s.section}>
-          <div className={`${s.wrap} ${s.split}`}>
-            <div className={s.stickyCol}>
-              <TitleCard kicker="비용 예시 · 부가세 별도" title="Price" as="p" />
-            </div>
-            <div className={s.glass}>
-              <h2 id="upper-price-heading" className={s.title}>
-                상태별 수리 비용 예시
-              </h2>
-              <dl className={s.priceList}>
-                {PRICE_EXAMPLES.map((item) => (
-                  <div key={item.condition} className={s.priceRow}>
-                    <dt>{item.condition}</dt>
-                    <dd>{item.price}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className={s.body}>
-                상태와 파손 범위에 따라 예시 금액과 달라질 수 있습니다. 필요한 작업과 최종 금액은 사진 상담으로 먼저 안내합니다.
-              </p>
-              <p className={s.strongNote}>
-                상담에서 확정한 금액은 이후 변경하지 않습니다.
-                <br />
-                수리 불가로 판단되면 비용을 받지 않습니다.
-              </p>
-              <ContactButtons label="사진으로 우리 집 수리비 확인" cta="upper_request_price" />
-            </div>
-          </div>
-        </section>
 
         <LandingSections sections={[["upper-cases", "시공 사례"], ["upper-cost", "비용·작업 범위"], ["upper-faq", "자주 묻는 질문"]]} />
 
@@ -450,10 +413,6 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
                 <p className={s.body}>
                   일반적인 현장 작업은 약 2시간입니다. 상태와 작업 범위에 따라 달라지며, 방문일은 상담 후 조율합니다.
                 </p>
-                <a href="#upper-price-examples" className={s.arrowLink}>
-                  상태별 비용 예시 · 부가세 별도
-                  <Arrow />
-                </a>
               </div>
               <div className={`${s.glass} ${s.checkBox}`}>
                 <h3>추락 파손 추가금은 미리 안내합니다</h3>

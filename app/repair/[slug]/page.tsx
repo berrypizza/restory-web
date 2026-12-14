@@ -115,7 +115,7 @@ export async function generateMetadata({
       alt: `리스토리 ${kw}`,
     };
   } else if (type === "sangbujang") {
-    desc = `${kw} 전문 리스토리. 처진 상부장 보강·재설치와 수평 조절. 상태별 비용 예시 25·30·35만 원(부가세 별도), 최종 금액은 상담으로 확정합니다. 실제 시공 사례와 보강·고정부 3년 무상 A/S를 확인하세요.`;
+    desc = `${kw} 전문 리스토리. 처진 상부장 보강·재설치와 수평 조절. 비용은 사진을 보고 먼저 안내하고, 최종 금액은 상담으로 확정합니다. 실제 시공 사례와 보강·고정부 3년 무상 A/S를 확인하세요.`;
     image = {
       url: "/images/hero-sangbujang.webp",
       width: 1080,

@@ -71,7 +71,6 @@ const NOT_SYMPTOM = /^(?:네|넵|넹|예|응|ㅇㅇ|ㅇㅋ|오케이|좋아요|�
  * 문짝은 작업 사례(lib/case-data.tsx) 금액, 의자는 식당 의자 랜딩의 "개당 3만원~" 기준.
  */
 const SHORT_PRICE: Partial<Record<Exclude<Item, "other">, string>> = {
-  upper: "처짐 정도에 따라 25~35만 원 (부가세 별도)",
   counter: "30~50만 원 (부가세 별도)",
   doors: "주방 전체는 대부분 70~100만 원대",
   chairs: "식당·카페 의자 개당 3만 원부터",
@@ -805,7 +804,8 @@ export function answerTurn(body: SkillRequest, utterance: string, attachedCount:
       const answer = PRICE_ANSWER[c.service] ?? guide.cost;
       // 숫자로 말할 수 없는 품목은 "달라요"로 끝내지 않고 누가 금액을 알려 주는지까지 말함 (답에 이미 있으면 되풀이하지 않음)
       const swap = ({ counter: "상판", upper: "상부장" } as Partial<Record<Item, string>>)[c.service];
-      if (swap && /교체|새로|바꾸|바꿀/.test(text)) return say(`${swap}을 새로 바꾸는 비용은 담당자가 ${c.noPhoto ? "확인하고" : "사진을 보고"} 알려드려요.\n💰 ${answer}`);
+      // 금액 숫자가 없는 품목(상부장)은 같은 말을 되풀이하지 않게 💰 줄을 붙이지 않음
+      if (swap && /교체|새로|바꾸|바꿀/.test(text)) return say(`${swap}을 새로 바꾸는 비용은 담당자가 ${c.noPhoto ? "확인하고" : "사진을 보고"} 알려드려요.${/\d/.test(answer) ? `\n💰 ${answer}` : ""}`);
       const next = /\d|(?:비용|금액)을 안내/.test(answer) ? "" : ` 담당자가 ${c.noPhoto ? "내용을 확인하고" : "사진을 보고"} 금액을 알려드려요.`;
       return say(`💰 ${answer}${next}`);
     }
