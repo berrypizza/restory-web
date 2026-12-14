@@ -63,9 +63,32 @@ const STEP_NUDGE: Partial<Record<Step, { skip: RegExp; text: string }>> = {
   send: { skip: /연락처|성함|버튼/, text: `아래 ‘${SEND_BUTTON}’를 누르고 성함과 연락처를 보내 주세요 🙂` },
 };
 
+/*
+ * 보안 이미지 플러그인(📷 사진 보내기)으로 받은 사진은 고객 채팅창에도, 파트너센터 1:1 채팅에도 안 보임.
+ * 받은 사진을 챗봇이 답 맨 위에 다시 띄워 톡방에 남김 — 담당자는 상담원 연결 뒤 채팅에서 이 사진을 봄.
+ * 일반 첨부(PC 파일 버튼 등)는 고객 말풍선에 이미 보이므로 다시 띄우지 않고, 카카오 사진 주소만 씀.
+ */
+function photosToShow(urls: string[], utterance: string): string[] {
+  return urls
+    .filter(url => url !== utterance && /^https?:\/\/[\w.-]*kakaocdn\.net\//i.test(url))
+    .map(url => url.replace(/^http:\/\//i, "https://"))
+    .slice(0, 10);
+}
+
+function photoOutput(photos: string[]): Output | null {
+  if (!photos.length) return null;
+  if (photos.length === 1) return { simpleImage: { imageUrl: photos[0], altText: "보내 주신 사진" } };
+  return { carousel: { type: "basicCard", items: photos.map((imageUrl, i) => ({
+    title: `보내 주신 사진 ${i + 1}/${photos.length}`, thumbnail: { imageUrl, altText: `보내 주신 사진 ${i + 1}`, fixedRatio: true },
+  })) } };
+}
+
 function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: () => void) {
   const outputs: Output[] = [];
   const operator = (label: string) => ({ label, action: "operator" });
+  // 받은 사진을 맨 위에 (답 말풍선·카드와 합쳐 카카오 한도 3개 안)
+  const shown = photoOutput(reply.photos ?? []);
+  if (shown) outputs.push(shown);
 
   if (reply.handoff) {
     if (reply.lead) outputs.push({ simpleText: { text: reply.lead } });
@@ -237,13 +260,13 @@ function body(outputs: Output[], quickReplies: Output[], answer: string) {
  * 사진이 오면 (개미홈케어처럼) 먼저 "확인하고 있어요"로 답하고, 사진을 읽은 뒤 콜백으로 본 답을 보냄.
  * 오픈빌더 블록에서 콜백을 켠 경우에만 callbackUrl이 옴 — 없으면 바로 다음 단계로 답함.
  */
-function answerWithPhotoRead(callbackUrl: string, urls: string[], received: string, c: Conversation, userId: string | null, firstTurn: boolean, apiKey: string) {
+function answerWithPhotoRead(callbackUrl: string, urls: string[], shown: string[], received: string, c: Conversation, userId: string | null, firstTurn: boolean, apiKey: string) {
   after(async () => {
     const read = await readPhotos(urls, apiKey).catch(error => {
       console.error("KAKAO_CHATBOT_PHOTO_READ_ERROR", { reason: error instanceof Error ? error.name : "UnknownError" });
       return null;
     });
-    const reply = { lead: photoReadLead(read, c, received), refresh: true };
+    const reply = { lead: photoReadLead(read, c, received), refresh: true, photos: shown };
     await sendCallback(callbackUrl, skillResponse(reply, c, firstTurn, () => saveConversation(userId, c)), userId, c);
   });
   return NextResponse.json({ version: "2.0", useCallback: true, data: { text: PHOTO_WAIT_TEXT } });
@@ -368,13 +391,14 @@ export async function POST(request: Request) {
     const apiKey = process.env.OPENAI_API_KEY;
     const callbackUrl = kakaoCallbackUrl(body);
     const photoUrls = attached ? extractPhotoUrls(body, utterance) : [];
-    // 사진은 판독해서 품목을 알아보는 데만 씀 — 담당자는 상담원 연결 뒤 채팅에서 사진을 그대로 봄
+    // 사진은 판독해서 품목을 알아보고, 플러그인으로 받은 사진은 톡방에 다시 띄움 (저장하지 않음)
+    const shown = photosToShow(photoUrls, utterance);
     if (direct && callbackUrl && apiKey && photoUrls.length) {
       // 받은 상태는 먼저 저장해 두어 판독 중에 온 다음 메시지도 이어지게 함
       saveConversation(userId, c);
-      return answerWithPhotoRead(callbackUrl, photoUrls, direct.lead ?? "사진 잘 받았어요 👍", c, userId, firstTurn, apiKey);
+      return answerWithPhotoRead(callbackUrl, photoUrls, shown, direct.lead ?? "사진 잘 받았어요 👍", c, userId, firstTurn, apiKey);
     }
-    if (direct) return respond(direct, c, userId, firstTurn, started);
+    if (direct) return respond(shown.length ? { ...direct, photos: shown } : direct, c, userId, firstTurn, started);
     if (!apiKey) return respond(fallback(c, utterance), c, userId, firstTurn, started);
 
     // 카카오는 5초 안에 답을 받아야 함 — 상태를 불러오느라 쓴 시간을 빼고 AI에 남은 시간만 줌

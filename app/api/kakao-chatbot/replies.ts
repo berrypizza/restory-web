@@ -20,7 +20,8 @@ const PHOTOS_PER_SEND = 5;
 export type Choice = { label: string; message: string; pick: string; block?: string };
 /** refresh: 품목·지역·사진을 새로 받음 — 요약 카드는 새 내용으로, 품목 카드는 질문을 다시 보여줌 */
 /** quiet: 붙잡지 않는 답 — 카드와 "다음에 할 일" 한 줄을 다시 띄우지 않음 · stopped: 그만두겠다는 고객 — 단계 버튼(지역 고르기 등) 대신 "이어서 상담하기" 하나만 */
-export type Reply = { lead?: string; handoff?: boolean; hidePick?: string; refresh?: boolean; quiet?: boolean; stopped?: boolean };
+/** photos: 채팅창에 다시 띄울 고객 사진 주소 (보안 이미지 플러그인으로 받은 사진) */
+export type Reply = { lead?: string; handoff?: boolean; hidePick?: string; refresh?: boolean; quiet?: boolean; stopped?: boolean; photos?: string[] };
 /** primary: 카드 첫 버튼 · button: 상담원 연결 버튼 이름 · call: 전화 걸기 버튼 */
 export type StepView = { title: string; text: string; choices: Choice[]; button: string; primary?: Choice; call?: boolean };
 
