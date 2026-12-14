@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import { businessLines } from "@/lib/site-config";
 import { primaryPages, sinkDoorGuide } from "@/lib/public-navigation";
 import DrawerMenu from "./DrawerMenu";
@@ -27,8 +28,8 @@ export default function Navbar() {
           ))}
         </nav>
         <div className={s.actions}>
-          {sinkDoor ? <a className={s.contact} data-cta="sink_door_nav_kakao" href={buildTrackedContactPath("kakao", "sink_door")}>문짝 사진 상담</a>
-            : <a className={s.contact} data-cta="nav_kakao" href={buildTrackedContactPath("kakao", "nav")}>카톡 상담</a>}
+          {sinkDoor ? <a className={s.contact} data-cta="sink_door_nav_kakao" href={buildTrackedContactPath("kakao", "sink_door")}><KakaoIcon size={18} />{KAKAO_CTA_LABEL}</a>
+            : <a className={s.contact} data-cta="nav_kakao" href={buildTrackedContactPath("kakao", "nav")}><KakaoIcon size={18} />{KAKAO_CTA_LABEL}</a>}
           <DrawerMenu key={pathname} pathname={pathname} sinkDoor={sinkDoor} />
         </div>
       </div>

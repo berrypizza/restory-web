@@ -6,7 +6,8 @@ import Image from "next/image";
 import Link from "next/link";
 import FloatingCTA from "@/app/components/landing/shared/FloatingCTA";
 import { ServiceJsonLd, FAQJsonLd } from "@/app/components/JsonLd";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import { cases } from "@/lib/case-data";
 import { REGIONS } from "@/lib/seo-regions";
 import {
@@ -17,7 +18,7 @@ import {
   RollText,
 } from "./premium/Motion";
 import { display } from "./premium/fonts";
-import { Arrow, CameraIcon, Star, YouTubeFacade, GlitchDiagram, VennShapes, Mascot, TitleCard, RunCrew } from "./premium/Blocks";
+import { Arrow, Star, YouTubeFacade, GlitchDiagram, VennShapes, Mascot, TitleCard, RunCrew } from "./premium/Blocks";
 import s from "./premium/premium.module.css";
 
 /* ─────────────────────────────────────────
@@ -298,9 +299,9 @@ export default function SofaCushionLanding({ keyword }: Props) {
           <div className={`${s.heroGlass} ${s.heroFade}`} style={{ animationDelay: "0.35s" }}>
             <p className={s.heroSub}>{heroSub}</p>
             <div className={s.btnRow}>
-              <a href={REQUEST_URL} className={s.btnPrimary} data-cta="sofa_request_hero">
-                <CameraIcon />
-                사진 올리고 상담 받기
+              <a href={REQUEST_URL} className={s.btnKakao} data-cta="sofa_request_hero">
+                <KakaoIcon />
+                {KAKAO_CTA_LABEL}
               </a>
               <a href={PHONE} className={s.btnDark}>
                 <RollText text="전화 문의" />
@@ -579,9 +580,9 @@ export default function SofaCushionLanding({ keyword }: Props) {
                 <p className={s.ctaTitle}>사진 한 장이면 시작돼요</p>
                 <p className={s.ctaSub}>전체 모습과 꺼진 부분 사진, 지역만 보내주세요.</p>
               </div>
-              <a href={REQUEST_URL} className={`${s.btnPrimary} ${s.ctaBtn}`} data-cta="sofa_request_mid">
-                <CameraIcon />
-                사진 올리고 견적 받기
+              <a href={REQUEST_URL} className={`${s.btnKakao} ${s.ctaBtn}`} data-cta="sofa_request_mid">
+                <KakaoIcon />
+                {KAKAO_CTA_LABEL}
               </a>
             </InView>
           </div>
@@ -682,7 +683,7 @@ export default function SofaCushionLanding({ keyword }: Props) {
         <Star className={s.contactStar} />
         <RunCrew />
         <div className={s.wrap} style={{ position: "relative" }}>
-          <a href={REQUEST_URL} className={s.contactBig} aria-label="사진 올리고 상담 받기" data-cta="sofa_request_contact_title">
+          <a href={REQUEST_URL} className={s.contactBig} aria-label={KAKAO_CTA_LABEL} data-cta="sofa_request_contact_title">
             <RollText text="CONTACT" />
           </a>
           <div className={s.split}>
@@ -706,9 +707,9 @@ export default function SofaCushionLanding({ keyword }: Props) {
                 사진으로 가능한 작업과 예상 비용 범위, 방문 일정을 상담하세요.
               </p>
               <div className={s.btnRow}>
-                <a href={REQUEST_URL} className={s.btnOnBlue} data-cta="sofa_request_contact">
-                  <CameraIcon />
-                  사진 올리고 상담 받기
+                <a href={REQUEST_URL} className={s.btnKakao} data-cta="sofa_request_contact">
+                  <KakaoIcon />
+                  {KAKAO_CTA_LABEL}
                 </a>
                 <a href={PHONE} className={s.btnGhost}>
                   <RollText text="1688-2957" />
@@ -725,7 +726,7 @@ export default function SofaCushionLanding({ keyword }: Props) {
       </Scrub>
 
       <LandingIntake field="sofa" service="sofa" />
-      <FloatingCTA compactMobile label="사진 올리고 복원 가능성 확인" kakaoUrl={REQUEST_URL} newTab={false} />
+      <FloatingCTA compactMobile kakaoUrl={REQUEST_URL} newTab={false} />
     </main>
   );
 }

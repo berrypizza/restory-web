@@ -14,6 +14,8 @@
 .mainButton, .lightButton { display: inline-flex; justify-content: center; align-items: center; min-height: 48px; padding: 10px 19px; border-radius: 12px; text-align: center; font-weight: 720; font-size: 16px; line-height: 1.4; }
 .mainButton { background: #205bd1; color: #fff; }
 .mainButton:hover { background: #174aad; }
+.kakaoButton { gap: 6px; background: #fee500; color: #191919; }
+.kakaoButton:hover { background: #fada0a; }
 .lightButton { background: white; color: #254568; border: 1px solid #cdd8e3; }
 .lightButton:hover { background: #f2f6fc; }
 .phoneText, .textLink { display: inline-flex; align-items: center; min-height: 44px; color: #3c536d; font-size: 14px; font-weight: 650; }

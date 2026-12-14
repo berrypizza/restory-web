@@ -3,7 +3,8 @@
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { businessLines } from "@/lib/site-config";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import { fieldInfo, primaryPages, serviceHref, studioPages } from "@/lib/public-navigation";
 import s from "./navigation.module.css";
 
@@ -76,7 +77,7 @@ export default function DrawerMenu({ pathname, sinkDoor }: { pathname: string; s
             <h3>상담</h3>
             {sinkDoor && <p>문짝 가까이 1장 + 주방 전체 1장으로 예상 견적 확인</p>}
             <div className={s.contactLinks}>
-              <a href={buildTrackedContactPath("kakao", sinkDoor ? "sink_door" : "menu")}>카카오톡 사진 상담</a>
+              <a className={s.kakao} href={buildTrackedContactPath("kakao", sinkDoor ? "sink_door" : "menu")}><KakaoIcon size={18} />{KAKAO_CTA_LABEL}</a>
               <a href={buildTrackedContactPath("phone", "menu")}>전화 문의</a>
             </div>
           </section>

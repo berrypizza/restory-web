@@ -5,7 +5,8 @@ import { Breadcrumb } from "@/app/components/PublicIntro";
 import ui from "@/app/components/customer.module.css";
 import Link from "next/link";
 import Image from "next/image";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import { tips, type Tip, type TipCategory } from "@/lib/tips";
 import { useTipViewCounter } from "../useTipViews";
 
@@ -224,7 +225,8 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
                   rel="noopener noreferrer"
                   className="flex flex-1 items-center justify-center gap-2 rounded-xl py-3.5 text-[15px] font-extrabold"
                   style={{ background: "#FEE500", color: "#1a1a1a" }}>
-                  💬 카카오톡 상담
+                  <KakaoIcon size={18} />
+                  {KAKAO_CTA_LABEL}
                 </a>
               </div>
               <a
@@ -294,7 +296,7 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
 
       <aside className={ui.intakeRow}><div className={ui.wrap}>
         <div><strong>{banner.text}</strong><p>{banner.sub}</p></div>
-        <div className={ui.actions}><Link className={ui.lightButton} href={banner.href}>서비스 자세히 보기</Link><a className={ui.mainButton} href={buildTrackedContactPath("kakao", "tip_banner")}>카톡으로 사진 상담</a></div>
+        <div className={ui.actions}><Link className={ui.lightButton} href={banner.href}>서비스 자세히 보기</Link><a className={`${ui.mainButton} ${ui.kakaoButton}`} href={buildTrackedContactPath("kakao", "tip_banner")}><KakaoIcon />{KAKAO_CTA_LABEL}</a></div>
       </div></aside>
 
       {/* 마크다운 콘텐츠 스타일 */}

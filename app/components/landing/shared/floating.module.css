@@ -4,7 +4,7 @@
 .dock :is(a, button):focus-visible { outline: 3px solid #3976df; outline-offset: 2px; }
 .top, .review, .desktopOnly { color: #495e77; }
 .phone { background: #edf2f8; color: #264a76; }
-.kakao { background: #205bd1; color: #fff; }
+.kakao { background: #fee500; color: #191919; }
 @media (max-width: 767px) {
   .dock { inset: auto 0 0; border-radius: 0; border-width: 1px 0 0; padding: 7px max(12px, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
   .dock :is(.top,.desktopOnly) { display: none; }

@@ -1,5 +1,7 @@
 export const KAKAO_CHAT_URL = "http://pf.kakao.com/_hQExjX/chat";
 export const PHONE_HREF = "tel:1688-2957";
+/** 사이트 공통 카톡 상담 버튼 문구 (노란 카카오 버튼) */
+export const KAKAO_CTA_LABEL = "카톡 1초 상담";
 
 export const ATTRIBUTION_COOKIE_NAME = "restory_attribution";
 export const ATTRIBUTION_STORAGE_KEY = "restory-attribution";

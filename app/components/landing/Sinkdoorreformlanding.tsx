@@ -6,13 +6,13 @@ import Image from "next/image";
 import Link from "next/link";
 import FloatingCTA from "@/app/components/landing/shared/FloatingCTA";
 import { FAQJsonLd, ServiceJsonLd } from "@/app/components/JsonLd";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import { cases } from "@/lib/case-data";
 import { REGIONS } from "@/lib/seo-regions";
 import { Scrub, InView, RiseLines, RollText } from "./premium/Motion";
 import {
   Arrow,
-  CameraIcon,
   Star,
   YouTubeFacade,
   GlitchDiagram,
@@ -41,7 +41,6 @@ const VISIT_MEASUREMENT_IMAGE = "/images/door/visit-measurement.webp";
 const REAL_SAMPLE_CHECK_IMAGE = "/images/door/real-sample-check.webp";
 const CUSTOM_PRODUCTION_IMAGE = "/images/door/factory-direct.gif";
 const FIELD_INSTALLATION_IMAGE = "/images/door/field-installation.webp";
-const PHOTO_CTA = "5초만에 견적 받기";
 const SITE_URL = "https://www.restorystudio.co.kr";
 
 type SinkDoorCase = (typeof cases)[number];
@@ -305,9 +304,9 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
 
           <div className={`${s.heroGlass} ${s.heroFade}`} style={{ animationDelay: "0.35s" }} data-sink-door-contact>
             <div className={s.btnRow}>
-              <a href={REQUEST_URL} className={s.btnPrimary} data-cta="sink_door_request_hero">
-                <CameraIcon />
-                {PHOTO_CTA}
+              <a href={REQUEST_URL} className={s.btnKakao} data-cta="sink_door_request_hero">
+                <KakaoIcon />
+                {KAKAO_CTA_LABEL}
               </a>
               <a href={PHONE} className={s.btnDark} data-cta="sink_door_video_phone">
                 <RollText text="1688-2957 전화 문의" />
@@ -490,7 +489,6 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
                   title="사진 2장이면 시작돼요"
                   sub="문짝 가까이 1장 + 주방 전체 1장, 지역·교체 범위만 보내주세요."
                   href={REQUEST_URL}
-                  label={PHOTO_CTA}
                   cta="sink_door_request_photo_guide"
                 />
               </div>
@@ -781,7 +779,7 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
           <Star className={s.contactStar} />
           <RunCrew />
           <div className={s.wrap} style={{ position: "relative" }}>
-            <a href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="sink_door_request_contact_title">
+            <a href={REQUEST_URL} className={s.contactBig} aria-label={KAKAO_CTA_LABEL} data-cta="sink_door_request_contact_title">
               <RollText text="CONTACT" />
             </a>
             <div className={s.split}>
@@ -794,9 +792,9 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
                   문짝 가까이 1장 + 주방 전체 1장, 지역·교체 범위를 보내주세요. 예상 견적을 먼저 안내하고 최종 금액은 방문 실측 후 확정합니다.
                 </p>
                 <div className={s.btnRow} data-sink-door-contact>
-                  <a href={REQUEST_URL} className={s.btnOnBlue} data-cta="sink_door_request_contact">
-                    <CameraIcon />
-                    {PHOTO_CTA}
+                  <a href={REQUEST_URL} className={s.btnKakao} data-cta="sink_door_request_contact">
+                    <KakaoIcon />
+                    {KAKAO_CTA_LABEL}
                   </a>
                   <a href={PHONE} className={s.btnGhost}>
                     <RollText text="1688-2957" />
@@ -818,7 +816,6 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
         onReviewClick={showReviews}
         compactMobile
         avoidOverlapSelector="[data-sink-door-contact]"
-        label={PHOTO_CTA}
         kakaoUrl={REQUEST_URL}
         newTab={false}
       />

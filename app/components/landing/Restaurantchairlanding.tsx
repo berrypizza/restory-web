@@ -7,13 +7,13 @@ import Link from "next/link";
 import LeatherSampleSection from "./Leathersamplesection";
 import FloatingCTA from "@/app/components/landing/shared/FloatingCTA";
 import { ServiceJsonLd, FAQJsonLd } from "@/app/components/JsonLd";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import { cases } from "@/lib/case-data";
 import { REGIONS } from "@/lib/seo-regions";
 import { Scrub, InView, RiseLines, RollText } from "./premium/Motion";
 import {
   Arrow,
-  CameraIcon,
   Star,
   YouTubeFacade,
   GlitchDiagram,
@@ -28,7 +28,6 @@ import { display } from "./premium/fonts";
 import s from "./premium/premium.module.css";
 
 const PHONE = buildTrackedContactPath("phone", "restaurant_chair");
-const PHOTO_CTA = "사진 올리고 견적 받기";
 
 const FAQ_ITEMS = [
   { q: "정말 새 의자보다 저렴한가요?", a: "네. 새 의자 대비 1/3~1/5 수준입니다. 수량이 많을수록 단가가 낮아집니다." },
@@ -156,9 +155,9 @@ function CaseStrip({ region }: { region?: string }) {
 function ContactButtons({ href, onBlue = false, cta }: { href: string; onBlue?: boolean; cta: string }) {
   return (
     <div data-chair-contact className={s.btnRow}>
-      <a href={href} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
-        <CameraIcon />
-        {PHOTO_CTA}
+      <a href={href} className={s.btnKakao} data-cta={cta}>
+        <KakaoIcon />
+        {KAKAO_CTA_LABEL}
       </a>
       <a href={PHONE} className={onBlue ? s.btnGhost : s.btnDark}>
         <RollText text={onBlue ? "1688-2957" : "전화 문의"} />
@@ -510,7 +509,6 @@ export default function RestaurantChairLanding({ keyword }: Props) {
                 title="사진 한 장이면 충분해요"
                 sub={`${item} 사진 + 수량 + 지역만 보내주세요.`}
                 href={REQUEST_URL}
-                label={PHOTO_CTA}
                 cta="chair_request_process"
               />
             </div>
@@ -582,7 +580,7 @@ export default function RestaurantChairLanding({ keyword }: Props) {
         <Star className={s.contactStar} />
         <RunCrew />
         <div className={s.wrap} style={{ position: "relative" }}>
-          <a href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="chair_request_contact_title">
+          <a href={REQUEST_URL} className={s.contactBig} aria-label={KAKAO_CTA_LABEL} data-cta="chair_request_contact_title">
             <RollText text="CONTACT" />
           </a>
           <div className={s.split}>
@@ -610,7 +608,7 @@ export default function RestaurantChairLanding({ keyword }: Props) {
       </Scrub>
 
       <LandingIntake field="leather" service={isSofa ? "leather" : "chairs"} />
-      <FloatingCTA compactMobile avoidOverlapSelector="[data-chair-contact]" label={PHOTO_CTA} kakaoUrl={REQUEST_URL} newTab={false} />
+      <FloatingCTA compactMobile avoidOverlapSelector="[data-chair-contact]" kakaoUrl={REQUEST_URL} newTab={false} />
     </main>
   );
 }

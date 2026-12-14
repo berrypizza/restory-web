@@ -3,7 +3,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import FadeIn from "@/app/components/FadeIn";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 
 const PHONE = buildTrackedContactPath("phone", "leather_sample");
 
@@ -381,8 +382,9 @@ export default function LeatherSampleSection({ requestHref = buildTrackedContact
                 href={requestHref}
                 data-cta="leather_sample_request"
                 className="flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-[15px] font-black"
-                style={{ background: "#2a66f0", color: "#fff", textDecoration: "none" }}>
-                💬 이 샘플로 카톡 상담
+                style={{ background: "#fee500", color: "#191919", textDecoration: "none" }}>
+                <KakaoIcon size={18} />
+                {KAKAO_CTA_LABEL}
               </a>
               <a
                 href={PHONE}

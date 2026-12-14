@@ -57,7 +57,8 @@
   min-height: 42px; padding: 0 17px; flex: none; border: 0; border-radius: 8px;
   background: var(--blue); color: white; font-size: .9375rem; font-weight: 700;
 }
-.search button:hover, .contactLinks a:first-child:hover { background: #184cad; }
+.search button:hover { background: #184cad; }
+.contactLinks a:first-child:hover { background: #fada0a; }
 .feature { position: relative; min-height: 308px; isolation: isolate; color: white; background: #697977; }
 .feature > img { object-fit: cover; object-position: center 58%; }
 .feature::after { content: ""; position: absolute; inset: 42% 0 0; background: linear-gradient(transparent, rgb(10 19 25 / 78%)); pointer-events: none; }
@@ -172,7 +173,7 @@
 .consult p { margin-top: 9px; font-size: 1rem; line-height: 1.65; color: #485f73; }
 .contactLinks { display: grid; margin-top: 19px; gap: 4px; }
 .contactLinks a { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; font-size: .9375rem; font-weight: 680; }
-.contactLinks a:first-child { background: var(--blue); color: white; border-radius: 10px; }
+.contactLinks a:first-child { background: #fee500; color: #191919; border-radius: 10px; }
 .contactLinks a:last-child { color: #344c61; }
 .contactLinks a:last-child:hover { text-decoration: underline; }
 .related { margin: 36px 0 64px; padding-top: 28px; border-top: 1px solid var(--line); }

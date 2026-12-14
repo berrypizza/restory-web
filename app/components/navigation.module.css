@@ -13,8 +13,8 @@
 .primary a[aria-current], .primary a:hover { background: #f0f5fc; color: #184eaa; }
 .actions { margin-left: auto; gap: 10px; }
 .contact, .contactLinks a { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; border-radius: 12px; padding: 0 17px; font-size: 15px; font-weight: 740; white-space: nowrap; }
-.contact { background: #205bd1; color: #fff; }
-.contact:hover { background: #1549b0; }
+.contact { gap: 6px; background: #fee500; color: #191919; }
+.contact:hover { background: #fada0a; }
 .menuButton, .close { width: 44px; flex: none; border-radius: 12px; cursor: pointer; background: #f2f5f9; color: #1c2b40; }
 .hamburger { width: 18px; display: grid; gap: 4px; }
 .hamburger i { height: 2px; background: currentColor; border-radius: 2px; }
@@ -40,6 +40,7 @@
 .pageLinks a { font-weight: 650; }
 .contactLinks { display: flex; flex-wrap: wrap; gap: 8px; }
 .contactLinks a { color: #204b96; background: #eaf1fc; }
+.contactLinks a.kakao { gap: 6px; color: #191919; background: #fee500; }
 .menuSection p { font-size: 15px; color: #495b70; margin-bottom: 12px; }
 @media (max-width: 760px) {
   .bar { height: 56px; gap: 10px; }

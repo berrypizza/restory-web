@@ -2,7 +2,8 @@ import Link from "next/link";
 import { businessLines, type BusinessLineConfig, type ServicePageConfig } from "@/lib/site-config";
 import { fieldCases, fieldInfo, serviceHref } from "@/lib/public-navigation";
 import { serviceForSlug } from "@/lib/service-analytics";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import PublicIntro from "./PublicIntro";
 import BottomCTA from "./BottomCTA";
 import s from "./customer.module.css";
@@ -35,7 +36,7 @@ export function ServiceLandingPage({ service }: { service: ServicePageConfig }) 
   return <main data-service-id={serviceForSlug(service.slug)} className={s.publicPage}>
     <PublicIntro title={service.title} description={service.description}
       parents={line && field ? [{ href: line.href, label: field.label }] : undefined}>
-      <a className={s.mainButton} href={buildTrackedContactPath("kakao",service.slug)}>카톡으로 사진 상담</a>
+      <a className={`${s.mainButton} ${s.kakaoButton}`} href={buildTrackedContactPath("kakao",service.slug)}><KakaoIcon />{KAKAO_CTA_LABEL}</a>
       <a className={s.textLink} href={buildTrackedContactPath("phone",service.slug)}>전화 문의</a>
     </PublicIntro>
     <div className={s.section}><div className={s.wrap}><div className={s.columns}>

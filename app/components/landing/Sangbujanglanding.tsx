@@ -6,13 +6,13 @@ import Image from "next/image";
 import Link from "next/link";
 import FloatingCTA from "@/app/components/landing/shared/FloatingCTA";
 import { ServiceJsonLd, FAQJsonLd } from "@/app/components/JsonLd";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import { cases } from "@/lib/case-data";
 import { REGIONS } from "@/lib/seo-regions";
 import { Scrub, InView, RiseLines, RollText } from "./premium/Motion";
 import {
   Arrow,
-  CameraIcon,
   Star,
   GlitchDiagram,
   VennShapes,
@@ -31,10 +31,10 @@ import s from "./premium/premium.module.css";
    CONSTANTS
 ───────────────────────────────────────── */
 const PHONE = buildTrackedContactPath("phone", "sangbujang");
+const PHONE_NUMBER = "1688-2957";
 // 사진 상담은 자체 접수 양식으로 (상부장 처짐 수리 항목이 미리 선택된 상태로 열림)
 // 사진 상담은 카카오톡 채널 채팅으로 (챗봇 리사가 품목·사진·지역을 받아 접수함에 올림)
 const REQUEST_URL = buildTrackedContactPath("kakao", "upper_landing");
-const PHOTO_CTA = "사진으로 수리 범위·비용 확인";
 const SITE_URL = "https://www.restorystudio.co.kr";
 type SangbujangCase = (typeof cases)[number];
 
@@ -149,19 +149,34 @@ function RegionalCaseItemListJsonLd({ name, items }: { name: string; items: Sang
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />;
 }
 
-/* 사진 접수 + 전화 버튼 한 줄 (하단 고정 버튼이 겹치지 않도록 data-upper-contact) */
-function ContactButtons({ label = PHOTO_CTA, onBlue = false, cta }: { label?: string; onBlue?: boolean; cta: string }) {
+/* 카톡 상담 + 전화번호 버튼 (하단 고정 버튼이 겹치지 않도록 data-upper-contact)
+   stacked: 히어로처럼 두 버튼을 위아래로 꽉 채움 */
+function ContactButtons({ onBlue = false, stacked = false, cta }: { onBlue?: boolean; stacked?: boolean; cta: string }) {
   return (
-    <div data-upper-contact className={s.btnRow}>
-      <a href={REQUEST_URL} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
-        <CameraIcon />
-        {label}
+    <div data-upper-contact className={stacked ? `${s.btnRow} ${s.btnStack}` : s.btnRow}>
+      <a href={REQUEST_URL} className={s.btnKakao} data-cta={cta}>
+        <KakaoIcon />
+        {KAKAO_CTA_LABEL}
       </a>
       <a href={PHONE} className={onBlue ? s.btnGhost : s.btnDark}>
-        <RollText text="전화 문의" />
-        <Arrow />
+        <RollText text={`전화 ${PHONE_NUMBER}`} />
       </a>
     </div>
+  );
+}
+
+/* 카톡을 누르면 무엇이 이어지는지 3단계로 */
+const CTA_STEPS = ["카톡 바로 연결", "사진 2장 보내기", "1시간 안에 연락"];
+function CtaSteps() {
+  return (
+    <ol className={s.ctaSteps}>
+      {CTA_STEPS.map((step, i) => (
+        <li key={step}>
+          <b>{i + 1}</b>
+          {step}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -228,7 +243,8 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
           </div>
 
           <div className={`${s.heroGlass} ${s.heroFade}`} style={{ animationDelay: "0.35s" }}>
-            <ContactButtons cta="upper_request_hero" />
+            <ContactButtons stacked cta="upper_request_hero" />
+            <CtaSteps />
           </div>
         </div>
         <div className={s.scrollCue} aria-hidden="true">
@@ -482,7 +498,6 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
                 title="전체 사진 한 장이면 시작돼요"
                 sub="안전하게 찍은 전체 사진과 작업 지역·증상만 보내주세요."
                 href={REQUEST_URL}
-                label={PHOTO_CTA}
                 cta="upper_request_photo_guide"
               />
             </div>
@@ -519,7 +534,7 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
         <Star className={s.contactStar} />
         <RunCrew />
         <div className={s.wrap} style={{ position: "relative" }}>
-          <a href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="upper_request_contact_title">
+          <a href={REQUEST_URL} className={s.contactBig} aria-label={KAKAO_CTA_LABEL} data-cta="upper_request_contact_title">
             <RollText text="CONTACT" />
           </a>
           <div className={s.split}>
@@ -547,7 +562,7 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
       </Scrub>
 
       <LandingIntake field="repair" service="upper" />
-      <FloatingCTA compactMobile avoidOverlapSelector="[data-upper-contact]" label={PHOTO_CTA} kakaoUrl={REQUEST_URL} newTab={false} />
+      <FloatingCTA compactMobile avoidOverlapSelector="[data-upper-contact]" kakaoUrl={REQUEST_URL} newTab={false} />
     </main>
   );
 }

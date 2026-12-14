@@ -6,11 +6,12 @@ import { events } from "@/lib/event-data";
 import { tips } from "@/lib/tips";
 import { businessLines } from "@/lib/site-config";
 import { fieldInfo } from "@/lib/public-navigation";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import CaseCard from "./cases/CaseCard";
 import BottomCTA from "./components/BottomCTA";
 import { Scrub, InView, RiseLines, RollText } from "./components/landing/premium/Motion";
-import { Arrow, CameraIcon, Mascot, TitleCard, PhotoCtaCard, YouTubeFacade } from "./components/landing/premium/Blocks";
+import { Arrow, Mascot, TitleCard, PhotoCtaCard, YouTubeFacade } from "./components/landing/premium/Blocks";
 import { display } from "./components/landing/premium/fonts";
 import p from "./components/landing/premium/premium.module.css";
 
@@ -67,9 +68,9 @@ export default function MainPage() {
           <div className={`${p.heroGlass} ${p.heroFade}`} style={{ animationDelay: "0.35s" }}>
             <p className={p.heroSub}>싱크대부터 오래 앉은 소파까지. 가구 사진을 보내주시면 수리 방법과 예상 비용을 안내해요.</p>
             <div className={p.btnRow}>
-              <a href={buildTrackedContactPath("kakao", "hero")} className={p.btnPrimary} data-cta="hero_kakao">
-                <CameraIcon />
-                카톡으로 사진 상담
+              <a href={buildTrackedContactPath("kakao", "hero")} className={p.btnKakao} data-cta="hero_kakao">
+                <KakaoIcon />
+                {KAKAO_CTA_LABEL}
               </a>
             </div>
             <p className={p.heroHint}>
@@ -202,7 +203,6 @@ export default function MainPage() {
               title="사진 한 장이면 시작돼요"
               sub="가구 전체 1장 + 불편한 부분 가까이 1장, 지역만 보내주세요."
               href={buildTrackedContactPath("kakao", "home_photo_guide")}
-              label="카톡으로 사진 보내기"
               cta="home_request_mid"
             />
           </div>

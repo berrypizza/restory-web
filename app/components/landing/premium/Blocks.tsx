@@ -8,6 +8,8 @@ import React, { useState } from "react";
 import Image from "next/image";
 import { InView } from "./Motion";
 import s from "./premium.module.css";
+import KakaoIcon from "@/app/components/KakaoIcon";
+import { KAKAO_CTA_LABEL } from "@/lib/attribution";
 
 export function Arrow() {
   return (
@@ -187,13 +189,13 @@ export function PhotoCtaCard({
   title,
   sub,
   href,
-  label,
+  label = KAKAO_CTA_LABEL,
   cta,
 }: {
   title: string;
   sub: string;
   href: string;
-  label: string;
+  label?: string;
   cta: string;
 }) {
   return (
@@ -211,8 +213,8 @@ export function PhotoCtaCard({
         <p className={s.ctaTitle}>{title}</p>
         <p className={s.ctaSub}>{sub}</p>
       </div>
-      <a href={href} className={`${s.btnPrimary} ${s.ctaBtn}`} data-cta={cta}>
-        <CameraIcon />
+      <a href={href} className={`${s.btnKakao} ${s.ctaBtn}`} data-cta={cta}>
+        <KakaoIcon />
         {label}
       </a>
     </InView>

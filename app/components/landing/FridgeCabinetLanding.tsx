@@ -6,13 +6,13 @@ import Image from "next/image";
 import Link from "next/link";
 import FloatingCTA from "@/app/components/landing/shared/FloatingCTA";
 import { FAQJsonLd, ServiceJsonLd } from "@/app/components/JsonLd";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import { cases } from "@/lib/case-data";
 import { REGIONS } from "@/lib/seo-regions";
 import { Scrub, InView, InkText, RiseLines, RollText } from "./premium/Motion";
 import {
   Arrow,
-  CameraIcon,
   Star,
   YouTubeFacade,
   GlitchDiagram,
@@ -30,7 +30,6 @@ const PHONE = buildTrackedContactPath("phone", "fridge_cabinet");
 // 사진 상담은 자체 접수 양식으로 (냉장고장 리폼 항목이 미리 선택된 상태로 열림)
 // 사진 상담은 카카오톡 채널 채팅으로 (챗봇 리사가 품목·사진·지역을 받아 접수함에 올림)
 const REQUEST_URL = buildTrackedContactPath("kakao", "fridge_cabinet_landing");
-const PHOTO_CTA = "사진 2장으로 예상 견적 받기";
 const REAL_VIDEO_ID = "sydwgU5o4DY";
 const MAIN_IMAGE = "/images/fridge-cabinet/refmain.png";
 const REVIEW_BADGE_IMAGE = "/images/door/before-after-review-badge.png";
@@ -224,9 +223,9 @@ function parseKeyword(keyword: string): { region: string; type: string } {
 function ContactButtons({ onBlue = false, cta, phoneCta }: { onBlue?: boolean; cta: string; phoneCta?: string }) {
   return (
     <div data-fridge-contact className={s.btnRow}>
-      <a href={REQUEST_URL} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
-        <CameraIcon />
-        {PHOTO_CTA}
+      <a href={REQUEST_URL} className={s.btnKakao} data-cta={cta}>
+        <KakaoIcon />
+        {KAKAO_CTA_LABEL}
       </a>
       <a href={PHONE} className={onBlue ? s.btnGhost : s.btnDark} data-cta={phoneCta}>
         <RollText text="1688-2957 전화 문의" />
@@ -601,8 +600,8 @@ export default function FridgeCabinetLanding({ keyword, canonicalUrl }: Props) {
                 </div>
                 <p className={s.note}>사진과 화면 색상은 실제 샘플과 다를 수 있어 출장 방문 시 실물을 보고 선택하실 수 있습니다.</p>
                 <div className={s.btnRow} data-fridge-contact>
-                  <a href={REQUEST_URL} className={s.btnPrimary} data-cta="fridge_cabinet_request_colors">
-                    <CameraIcon />
+                  <a href={REQUEST_URL} className={s.btnKakao} data-cta="fridge_cabinet_request_colors">
+                    <KakaoIcon />
                     샘플 보러 출장 방문 예약하기
                   </a>
                 </div>
@@ -630,7 +629,6 @@ export default function FridgeCabinetLanding({ keyword, canonicalUrl }: Props) {
                   title="사진 2장이면 시작돼요"
                   sub="냉장고장 정면 1장 + 주방 전체 1장, 작업 지역과 원하는 범위만 보내주세요."
                   href={REQUEST_URL}
-                  label={PHOTO_CTA}
                   cta="fridge_cabinet_request_process"
                 />
               </div>
@@ -821,7 +819,7 @@ export default function FridgeCabinetLanding({ keyword, canonicalUrl }: Props) {
           <Star className={s.contactStar} />
           <RunCrew />
           <div className={s.wrap} style={{ position: "relative" }}>
-            <a href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="fridge_cabinet_request_contact_title">
+            <a href={REQUEST_URL} className={s.contactBig} aria-label={KAKAO_CTA_LABEL} data-cta="fridge_cabinet_request_contact_title">
               <RollText text="CONTACT" />
             </a>
             <div className={s.split}>
@@ -850,7 +848,6 @@ export default function FridgeCabinetLanding({ keyword, canonicalUrl }: Props) {
         onReviewClick={showReviews}
         compactMobile
         avoidOverlapSelector="[data-fridge-contact]"
-        label={PHOTO_CTA}
         kakaoUrl={REQUEST_URL}
         newTab={false}
       />

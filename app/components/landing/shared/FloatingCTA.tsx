@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import s from "./floating.module.css";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
 
 interface FloatingCTAProps {
   phone?: string;
@@ -21,7 +21,7 @@ export default function FloatingCTA({
   onReviewClick,
   compactMobile = false,
   avoidOverlapSelector,
-  label = "카카오톡 사진 상담",
+  label = KAKAO_CTA_LABEL,
   newTab = true,
 }: FloatingCTAProps) {
   const [showSticky, setShowSticky] = useState(false);

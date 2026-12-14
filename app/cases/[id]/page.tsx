@@ -3,12 +3,13 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import { cases } from "@/lib/case-data";
 import { sanitizePublicCaseText } from "@/lib/public-case-text";
 import FloatingCTA from "@/app/components/landing/shared/FloatingCTA";
 import Image from "next/image";
-import { Arrow, CameraIcon } from "@/app/components/landing/premium/Blocks";
+import { Arrow } from "@/app/components/landing/premium/Blocks";
 import { RiseLines, RollText, Scrub } from "@/app/components/landing/premium/Motion";
 import { display } from "@/app/components/landing/premium/fonts";
 import p from "@/app/components/landing/premium/premium.module.css";
@@ -22,7 +23,6 @@ import RelatedCases from "./Relatedcases";
 import s from "../cases.module.css";
 
 const site = "https://www.restorystudio.co.kr";
-const kakao = buildTrackedContactPath("kakao", "case_detail");
 const phone = buildTrackedContactPath("phone", "case_detail");
 type Props = { params: Promise<{ id: string }> };
 
@@ -92,7 +92,7 @@ export default async function CaseDetailPage({ params }: Props) {
           <div className={`${p.heroGlass} ${p.heroFade}`} style={{ animationDelay: "0.3s" }}>
             <p className={p.heroSub}>비슷한 상태라면 사진 2장으로 수리 방법을 먼저 안내해 드려요.</p>
             <div className={p.btnRow}>
-              <a href={requestHref} className={p.btnPrimary} data-cta="case_detail_request_hero"><CameraIcon />카톡으로 사진 상담</a>
+              <a href={requestHref} className={p.btnKakao} data-cta="case_detail_request_hero"><KakaoIcon />{KAKAO_CTA_LABEL}</a>
               <a href={phone} className={p.btnDark}><RollText text="1688-2957 전화 문의" /><Arrow /></a>
             </div>
           </div>
@@ -139,8 +139,7 @@ export default async function CaseDetailPage({ params }: Props) {
               <h2 id="consult-title">우리 집도 수리할 수 있을까요?</h2>
               <p>가구 전체와 손상 부위 사진을 보내주시면 수리 방법을 안내해 드려요.</p>
               <div className={s.contactLinks} data-service-section="inline_contact">
-                <a href={requestHref} data-cta="case_detail_request_aside">카톡으로 사진 상담</a>
-                <a href={kakao} target="_blank" rel="noopener noreferrer">카카오톡으로 사진 상담</a>
+                <a href={requestHref} data-cta="case_detail_request_aside"><KakaoIcon size={18} />{KAKAO_CTA_LABEL}</a>
                 <a href={phone}>전화 상담 <span>1688-2957</span></a>
               </div>
             </aside>
@@ -150,7 +149,7 @@ export default async function CaseDetailPage({ params }: Props) {
         </div>
       </Scrub>
       <CasesContact requestHref={requestHref} phoneHref={phone} cta="case_detail" />
-      <div className={s.mobileContact}><FloatingCTA compactMobile avoidOverlapSelector="[data-case-consult]" label="카톡으로 사진 상담" kakaoUrl={requestHref} newTab={false} /></div>
+      <div className={s.mobileContact}><FloatingCTA compactMobile avoidOverlapSelector="[data-case-consult]" kakaoUrl={requestHref} newTab={false} /></div>
     </main>
   );
 }

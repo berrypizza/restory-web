@@ -6,13 +6,13 @@ import Image from "next/image";
 import Link from "next/link";
 import FloatingCTA from "@/app/components/landing/shared/FloatingCTA";
 import { ServiceJsonLd, FAQJsonLd } from "@/app/components/JsonLd";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import { cases } from "@/lib/case-data";
 import { REGIONS } from "@/lib/seo-regions";
 import { Scrub, InView, RiseLines, RollText } from "./premium/Motion";
 import {
   Arrow,
-  CameraIcon,
   Star,
   GlitchDiagram,
   VennShapes,
@@ -32,7 +32,6 @@ const PHONE = buildTrackedContactPath("phone", "habujang");
 // 사진 상담은 자체 접수 양식으로 (하부장 밑판 교체 항목이 미리 선택된 상태로 열림)
 // 사진 상담은 카카오톡 채널 채팅으로 (챗봇 리사가 품목·사진·지역을 받아 접수함에 올림)
 const REQUEST_URL = buildTrackedContactPath("kakao", "lower_landing");
-const PHOTO_CTA = "사진으로 교체 범위·견적 확인";
 const SITE_URL = "https://www.restorystudio.co.kr";
 type HabujangCase = (typeof cases)[number];
 
@@ -120,9 +119,9 @@ function RegionalCaseItemListJsonLd({ name, items }: { name: string; items: Habu
 function ContactButtons({ onBlue = false, cta }: { onBlue?: boolean; cta: string }) {
   return (
     <div data-lower-contact className={s.btnRow}>
-      <a href={REQUEST_URL} className={onBlue ? s.btnOnBlue : s.btnPrimary} data-cta={cta}>
-        <CameraIcon />
-        {PHOTO_CTA}
+      <a href={REQUEST_URL} className={s.btnKakao} data-cta={cta}>
+        <KakaoIcon />
+        {KAKAO_CTA_LABEL}
       </a>
       <a href={PHONE} className={onBlue ? s.btnGhost : s.btnDark}>
         <RollText text="전화 문의" />
@@ -436,7 +435,6 @@ export default function HabujangLanding({ keyword }: { keyword?: string }) {
                 title="사진 두 장이면 시작돼요"
                 sub="문을 연 하부장 전체 + 손상 부위 가까이, 작업 지역만 보내주세요."
                 href={REQUEST_URL}
-                label={PHOTO_CTA}
                 cta="lower_request_photo_guide"
               />
             </div>
@@ -463,7 +461,7 @@ export default function HabujangLanding({ keyword }: { keyword?: string }) {
         <Star className={s.contactStar} />
         <RunCrew />
         <div className={s.wrap} style={{ position: "relative" }}>
-          <a href={REQUEST_URL} className={s.contactBig} aria-label={PHOTO_CTA} data-cta="lower_request_contact_title">
+          <a href={REQUEST_URL} className={s.contactBig} aria-label={KAKAO_CTA_LABEL} data-cta="lower_request_contact_title">
             <RollText text="CONTACT" />
           </a>
           <div className={s.split}>
@@ -491,7 +489,7 @@ export default function HabujangLanding({ keyword }: { keyword?: string }) {
       </Scrub>
 
       <LandingIntake field="repair" service="lower" />
-      <FloatingCTA compactMobile avoidOverlapSelector="[data-lower-contact]" label={PHOTO_CTA} kakaoUrl={REQUEST_URL} newTab={false} />
+      <FloatingCTA compactMobile avoidOverlapSelector="[data-lower-contact]" kakaoUrl={REQUEST_URL} newTab={false} />
     </main>
   );
 }
