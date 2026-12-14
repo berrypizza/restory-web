@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import GolillaLogo from "./GolillaLogo";
 import styles from "./GolillaNavbar.module.css";
 
@@ -16,7 +17,8 @@ export default function GolillaNavbar() {
           target="_blank"
           rel="noopener noreferrer"
           data-cta="golillaupper_nav_kakao">
-          카톡 상담
+          <KakaoIcon size={15} />
+          {KAKAO_CTA_LABEL}
         </a>
       </div>
     </header>

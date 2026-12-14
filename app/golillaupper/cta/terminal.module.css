@@ -162,10 +162,25 @@ h2.line {
     border-color 0.15s ease;
 }
 
-/* 첫 줄(카톡)은 처음부터 골라진 상태처럼 */
-.opts li:first-child a {
-  border-color: var(--orange);
-  background: rgba(232, 87, 26, 0.14);
+/* 첫 줄(카톡)은 카카오 노란 버튼 — 사이트 공통 카톡 상담 색 */
+.opts li:first-child a,
+.opts li:first-child a:hover,
+.opts li:first-child a:focus-visible {
+  border-color: #fee500;
+  background: #fee500;
+  color: #191919;
+}
+
+.opts li:first-child a:hover,
+.opts li:first-child a:focus-visible {
+  border-color: #fada0a;
+  background: #fada0a;
+}
+
+.opts li:first-child a .key,
+.opts li:first-child a:hover .key,
+.opts li:first-child a:focus-visible .key {
+  color: #191919;
 }
 
 .opts a:hover,
@@ -239,4 +254,9 @@ h2.line {
   .caret {
     animation: none;
   }
+}
+
+.opts li:first-child a:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
 }

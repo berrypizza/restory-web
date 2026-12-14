@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { buildTrackedContactPath } from "@/lib/attribution";
+import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import KakaoIcon from "@/app/components/KakaoIcon";
 import styles from "./terminal.module.css";
 
 // CTA (시안 3개 중 3번 "터미널", 2026-12-10): 기살 로고처럼 ">_" 터미널. 화면에 들어오면 한 줄씩 타이핑되고,
@@ -76,7 +77,7 @@ export default function CtaTerminal() {
                 target="_blank"
                 rel="noopener noreferrer"
                 data-cta="golillaupper_cta_kakao">
-                <span className={styles.key}>[1]</span> 카톡으로 사진 보내기 <em>추천</em>
+                <span className={styles.key}>[1]</span> <KakaoIcon /> {KAKAO_CTA_LABEL} <em>추천</em>
               </a>
             </li>
             <li className={styles.line} style={at(4)}>
