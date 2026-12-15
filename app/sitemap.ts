@@ -53,7 +53,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       path: "/repair/sangbujang",
       priority: 0.9,
       changeFrequency: "weekly" as const,
-      lastModified: "2026-10-12",
+      lastModified: "2026-12-14",
     },
     {
       path: "/golillaupper",
@@ -132,9 +132,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   // ── 키워드 랜딩 페이지 ───────────────────────────────────
   // priority 0.5 — 메인/서비스 페이지보다 낮게 설정 (네이버 크롤 우선순위 조정)
+  // 상부장 키워드 페이지는 2026-12-14에 가격(25·30·35만 원)을 뺐습니다.
+  // app/repair/[slug]/page.tsx의 getLandingType과 같은 기준으로 고릅니다.
+  const isSangbujangKeyword = (slug: string) => {
+    const kw = slug.replace(/-/g, " ");
+    if (kw.includes("하부장") || kw.includes("밑판")) return false;
+    return kw.includes("상부장") || kw.includes("주방장");
+  };
   const repairKeywordEntries = REPAIR_KEYWORD_SLUGS.map((slug) => ({
     url: `${base}/repair/${encodeURIComponent(slug)}`,
-    lastModified: new Date("2026-06-01").toISOString(),
+    lastModified: new Date(
+      isSangbujangKeyword(slug) ? "2026-12-14" : "2026-06-01",
+    ).toISOString(),
     changeFrequency: "monthly" as const,
     priority: 0.5,
   }));
