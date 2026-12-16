@@ -13,13 +13,14 @@ import { REGIONS } from "@/lib/seo-regions";
 import {
   Scrub,
   InView,
-  InkText,
   RiseLines,
   RollText,
 } from "./premium/Motion";
 import { display } from "./premium/fonts";
-import { Arrow, Star, YouTubeFacade, GlitchDiagram, VennShapes, Mascot, TitleCard, RunCrew } from "./premium/Blocks";
+import { Arrow, Star, YouTubeEmbed, GlitchDiagram, VennShapes, TitleCard, RunCrew, FounderCard } from "./premium/Blocks";
 import s from "./premium/premium.module.css";
+import h from "./SofaHero.module.css";
+import CountDotsSection from "./premium/CountDotsSection";
 
 /* ─────────────────────────────────────────
    CONSTANTS
@@ -28,6 +29,20 @@ const PHONE = buildTrackedContactPath("phone", "sofa_cushion");
 // 사진 상담은 자체 접수 양식으로 (소파 항목이 미리 선택된 상태로 열림)
 // 사진 상담은 카카오톡 채널 채팅으로 (챗봇 리사가 품목·사진·지역을 받아 접수함에 올림)
 const REQUEST_URL = buildTrackedContactPath("kakao", "sofa_landing");
+const SOFA_EBOOK_URL = "/ebooks/restory-sofa-sag-guide.pdf";
+const SOFA_EBOOK_FILE_NAME = "소파 꺼짐 원인, 그리고 집에서 고치는 법 - 리스토리 스튜디오.pdf";
+// 누적 시공 점판 줌인 사진 (public/images/sofa/count, 칸 순서대로 지역 이름)
+const SOFA_COUNT_ATLAS = {
+  small: "/images/sofa/count/sofa-atlas-2048.webp",
+  large: "/images/sofa/count/sofa-atlas-3072.webp",
+  labels: [
+    // before 17장 (lib/case-data.tsx 소파 사례 17건), 그다음 같은 순서로 after 17장
+    "서울 반포", "인천 송도", "경기 부천", "서울 영등포구", "서울 서초구", "인천 부평", "서울 마포구", "인천 주안", "서울 영등포",
+    "인천 송도", "인천", "서울 신사동", "인천 계양구", "서울 마곡동", "인천 청라", "경기 광명", "경기 일산",
+    "서울 반포", "인천 송도", "경기 부천", "서울 영등포구", "서울 서초구", "인천 부평", "서울 마포구", "인천 주안", "서울 영등포",
+    "인천 송도", "인천", "서울 신사동", "인천 계양구", "서울 마곡동", "인천 청라", "경기 광명", "경기 일산",
+  ],
+} as const;
 
 const FAQ_ITEMS = [
   {
@@ -127,6 +142,29 @@ function parseKeyword(keyword: string): {
           ? "탄성저하"
           : "꺼짐";
   return { region, symptom, sofaWord };
+}
+
+/* 히어로 아이콘: 소파 선 그림, 검은 원 전화기 */
+function SofaLineIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 84 60" className={className} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M16 30V12a5 5 0 0 1 5-5h42a5 5 0 0 1 5 5v18" />
+      <rect x="4" y="24" width="12" height="24" rx="5" />
+      <rect x="68" y="24" width="12" height="24" rx="5" />
+      <path d="M16 30h52M16 48h52" />
+      <path d="M20 40l4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4" stroke="#2a66f0" strokeWidth="2" />
+      <path d="M9 48v5M75 48v5" />
+    </svg>
+  );
+}
+
+function PhoneBadge() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="12" fill="#191f28" />
+      <path d="M8.6 6.6c.4-.4 1-.4 1.3 0l1.3 1.6c.3.4.3.9 0 1.2l-.8.9c.6 1.3 1.6 2.3 2.9 2.9l.9-.8c.3-.3.8-.3 1.2 0l1.6 1.3c.4.3.4.9 0 1.3l-.9.9c-.5.5-1.3.7-2 .4-2.9-1.1-5.1-3.3-6.2-6.2-.3-.7-.1-1.5.4-2z" fill="#fff" />
+    </svg>
+  );
 }
 
 /* ─────────────────────────────────────────
@@ -233,12 +271,8 @@ export default function SofaCushionLanding({ keyword }: Props) {
     ? parseKeyword(keyword)
     : { region: "", symptom: "", sofaWord: "소파" };
 
-  const heroTitle = region
-    ? [`${region} ${sofaWord}`, `${symptom}, 교체 전에`, "복원부터."]
-    : ["꺼진 소파를", "다시 편안한", "자리로."];
-  const heroSub = region
-    ? `${region} ${sofaWord} ${symptom}, 사진으로 먼저 살펴보고 내부 상태에 맞는 복원 방법을 상담합니다.`
-    : "겉은 괜찮은데 앉는 자리만 푹 꺼지나요? 내부 보강으로 다시 쓸 수 있는지 살펴봅니다.";
+  // 히어로 파란 제목(h1): 검색 키워드 그대로 — 예) 부천 소파 꺼짐 수리, 쇼파 처짐 수리
+  const heroKeyword = `${region ? `${region} ` : ""}${sofaWord} ${symptom || "꺼짐"} 수리`;
 
   // 지역 케이스 수 (thin content 방지용 동적 데이터)
   const regionCaseCount = region
@@ -268,73 +302,175 @@ export default function SofaCushionLanding({ keyword }: Props) {
       />
       <FAQJsonLd faqs={FAQ_ITEMS} />
 
-      {/* 1. HERO — 밝은 배경 위 반투명 소파 사진, 흐린 빛 구체, 그라데이션 대형 타이포 */}
-      <Scrub as="section" data-service-section="hero" data-premium-hero className={s.hero}>
-        <div className={s.heroBg}>
-          <Image
-            src="/images/sofa/hero-sofa-studio.jpg"
-            alt=""
-            fill
-            priority
-            className="object-cover"
-            sizes="100vw"
-          />
-        </div>
-        <span className={`${s.orb} ${s.orbA}`} aria-hidden="true" />
-        <span className={`${s.orb} ${s.orbB}`} aria-hidden="true" />
-        <span className={`${s.orb} ${s.orbC}`} aria-hidden="true" />
-        <span className={s.grain} aria-hidden="true" />
+      {/* 1. HERO (2026-12-16 개편) — 흰 바탕 + 설계도 격자, 지역 키워드 · 공장 입고 X · 왕복 운반비 X, 소파 분해 그림, 전화 + 카톡 */}
+      <Scrub as="section" data-service-section="hero" data-premium-hero className={`${s.hero} ${h.hero}`}>
+        <span className={h.grid} aria-hidden="true" />
+        <span className={h.ruler} aria-hidden="true" />
         <div className={s.heroTrail}>
           <LandingTrail field="sofa" title="소파 복원" />
         </div>
-        <p className={s.heroGhost} aria-hidden="true">
-          RE&apos;STORY SOFA RESTORATION
-        </p>
 
-        <div className={`${s.wrap} ${s.heroInner}`}>
-          <p className={`${s.heroEyebrow} ${s.heroFade}`}>
-            {region ? `${region} · Sofa Restoration` : "Re'Story · Sofa Cushion Restoration"}
-          </p>
-          <RiseLines onLoad as="h1" className={s.heroTitle} lines={heroTitle} />
-          <p className={`${s.heroEn} ${s.heroFade}`} style={{ animationDelay: "0.25s" }}>
-            Restore the comfort, keep the sofa.
-          </p>
+        <div className={`${s.wrap} ${h.inner}`}>
+          <div className={h.copy}>
+            <div className={h.brand}>
+              <SofaLineIcon className={h.brandIcon} />
+              <div className={h.brandText}>
+                <p className={h.brandSmall}>리스토리 스튜디오</p>
+                <h1 className={h.brandTitle}>{heroKeyword}</h1>
+              </div>
+            </div>
+            <p className={h.punch}>
+              <span>
+                공장 입고 <b>X</b>
+              </span>
+              <span>
+                왕복 운반비 <b>X</b>
+              </span>
+            </p>
+            <p className={h.sub}>
+              집에서 <strong>1시간만에</strong> 받는
+              <br />
+              {sofaWord} 출장수리
+            </p>
+          </div>
 
-          <div className={`${s.heroGlass} ${s.heroFade}`} style={{ animationDelay: "0.35s" }}>
-            <p className={s.heroSub}>{heroSub}</p>
-            <div className={s.btnRow}>
-              <a href={REQUEST_URL} className={s.btnKakao} data-cta="sofa_request_hero">
+          <div className={h.art}>
+            <Image
+              src="/images/sofa/hero-exploded.jpg"
+              alt="소파 내부 구조: 등받이·방석 쿠션, 폼, 스프링, 원목 프레임"
+              width={1168}
+              height={880}
+              priority
+              sizes="(min-width: 900px) 600px, 100vw"
+            />
+          </div>
+
+          <div className={h.contact}>
+            <p className={h.contactLabel}>
+              <PhoneBadge />
+              지금 바로 상담하세요!
+            </p>
+            <div className={h.contactRow}>
+              <a href={PHONE} className={h.phone} data-cta="sofa_phone_hero">
+                1688-2957
+              </a>
+              <a href={REQUEST_URL} className={`${s.btnKakao} ${h.kakao}`} data-cta="sofa_request_hero">
                 <KakaoIcon />
                 {KAKAO_CTA_LABEL}
               </a>
-              <a href={PHONE} className={s.btnDark}>
-                <RollText text="전화 문의" />
-                <Arrow />
-              </a>
             </div>
-            <p className={s.heroHint}>
-              전체 모습 · 꺼진 부분 사진과 지역·증상을 보내주세요.
-              사진으로 알기 어려운 내부 손상은 현장 확인이 필요할 수 있습니다.
-            </p>
-            <dl className={s.heroFacts}>
-              {[
-                { n: "가능한 작업", l: "사진으로 1차 확인" },
-                { n: "예상 비용", l: "작업 범위 상담" },
-                { n: "방문 일정", l: "지역·예약 확인" },
-              ].map((f) => (
-                <div key={f.n}>
-                  <dt>{f.n}</dt>
-                  <dd>{f.l}</dd>
-                </div>
-              ))}
-            </dl>
           </div>
-        </div>
-        <div className={s.scrollCue} aria-hidden="true">
-          SCROLL <span />
         </div>
       </Scrub>
       <LandingSections sections={[["guide-cases", "시공 사례"], ["guide-budget", "예상 비용"], ["guide-faq", "자주 묻는 질문"]]} />
+
+      {/* 1-1. 형제 대표 카드 + 공동대표 고현호 편지 (2026-12-16, 문짝·상부장 페이지와 같은 틀) */}
+      <section data-service-section="founder" id="sofa-founder" className={s.founderSection}>
+        <div className={`${s.wrap} ${s.founderSplit}`}>
+          <div className={s.founderCards}>
+            <FounderCard
+              role="리스토리 스튜디오 대표"
+              name="고관호"
+              src="/gisal-assets/restory-field-cutout-v2.png"
+              width={1600}
+              height={1589}
+            />
+            <FounderCard
+              role="리스토리 스튜디오 공동대표"
+              name="고현호"
+              src="/gisal-assets/restory-second-cutout-v2.png"
+              width={1060}
+              height={1484}
+            />
+          </div>
+          <div className={s.founderLetter}>
+            <p className={s.founderGreeting}>안녕하세요. 리스토리를 친형이랑 운영하고 있는 고현호입니다.</p>
+            <p>어머니가 돌아가시고 나서 두 형제가 정말 열심히 가구 리폼 수리 사업을 일궈 왔습니다.</p>
+            <p>소파가 꺼지면 많은 분들이 새로 사거나, 공장에 보내야 하는 줄 아십니다.</p>
+            <p>공장에 보내면 들고 나가고 다시 들여오는 왕복 운반비가 들고, 그동안 거실은 비어 있게 됩니다.</p>
+            <p>
+              그런데 꺼진 소파를 열어 보면 늘어난 밴드, 빠진 스프링, 눌린 스펀지 때문인 경우가 많습니다.
+              <br />
+              그래서 저희는 <span className={s.mark}>공장에 보내지 않고, 댁에서 소파 속을 열어 고칩니다.</span>
+            </p>
+            <p>
+              이태리 소파는 밴드 위주로, 국내 소파는 스프링에 밴드나 노끈을 더해 받치는 경우가 많아서 고치는 방법도 다릅니다.
+              우리 집 소파가 어떻게 생겼는지 아래 전자책에 정리해 두었습니다.
+            </p>
+            <p className={s.founderPromise}>
+              <span className={s.mark}>뒤통수 당하지 않고, 합리적인 리폼이 기준이 되는 세상을 만들기 위해 열심히 하겠습니다!!</span>
+            </p>
+            <p className={s.founderSign}>고현호 드림</p>
+          </div>
+        </div>
+      </section>
+
+      {/* 1-2. 무료 전자책: 편지의 "아래 전자책" (입체 책 표지 + 한 문장 + 내려받기) */}
+      <section data-service-section="ebook" id="sofa-ebook" className={s.ebookSection}>
+        <div className={s.wrap}>
+          <div className={s.ebookCard}>
+            <a
+              href={SOFA_EBOOK_URL}
+              download={SOFA_EBOOK_FILE_NAME}
+              className={s.ebookCover}
+              data-cta="sofa_ebook_cover"
+              aria-label="전자책 표지 눌러서 내려받기"
+            >
+              <span className={s.ebookBook}>
+                <span className={s.ebookBack} aria-hidden="true" />
+                <span className={s.ebookPages} aria-hidden="true" />
+                <span className={s.ebookFront}>
+                  <Image
+                    src="/images/premium/ebook/sofa-ebook-cover.jpg"
+                    alt="전자책 표지: 소파 꺼짐 원인, 그리고 집에서 고치는 법 · 리스토리 스튜디오 공동대표 고현호"
+                    width={634}
+                    height={900}
+                    sizes="(min-width: 900px) 260px, 44vw"
+                  />
+                </span>
+              </span>
+            </a>
+            <div className={s.ebookBody}>
+              <p className={s.ebookEyebrow}>무료 전자책 · PDF 20쪽</p>
+              <h2 className={s.ebookTitle}>
+                소파 꺼짐 원인,
+                <br />
+                <span className={s.mark}>그리고 집에서 고치는 법</span>
+              </h2>
+              <p className={s.ebookLead}>훑어보시면, 우리 집 소파가 왜 꺼졌는지 보이실 겁니다!</p>
+              <a href={SOFA_EBOOK_URL} download={SOFA_EBOOK_FILE_NAME} className={s.ebookBtn} data-cta="sofa_ebook_download">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path
+                    d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                전자책 무료로 받기
+              </a>
+              <p className={s.ebookNote}>PDF 2.5MB · 누르면 바로 내려받아요</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 1-3. 실제 시공 영상 (2026-12-16: 아래에 있던 영상을 올리고, 상부장·문짝 페이지처럼 보이면 소리 끈 채 자동 재생) */}
+      <section data-service-section="video" id="sofa-video" className={`${s.section} ${s.videoLead}`}>
+        <div className={s.wrap}>
+          <h2 className={`${s.kicker} ${s.kickerLg}`}>
+            <span className={s.mark}>{region ? `${region} ${sofaWord} 꺼짐 수리 실제 현장` : "실제 시공 현장"}</span>
+          </h2>
+          <div className={`${s.glass} ${s.videoCard}`}>
+            <YouTubeEmbed videoId="WkxTbZnYz6c" title="리스토리 소파 쿠션 복원 시공 영상" />
+          </div>
+        </div>
+      </section>
+
+      {/* 1-4. 누적 시공 2,000+ 점판 (상부장 페이지와 같은 효과, 줌인하면 실제 소파 before 사진) */}
+      <CountDotsSection total={2000} lead="소파 꺼짐 누적 시공" caption="전부 리스토리 실제 소파 시공 현장" atlas={SOFA_COUNT_ATLAS} />
 
       {/* ── 이하 본문: 뒤에 흐린 빛 구체가 떠다니고, 내용은 반투명 유리 카드 위에 ── */}
       <Scrub className={s.glassZone}>
@@ -382,42 +518,7 @@ export default function SofaCushionLanding({ keyword }: Props) {
           </>
         )}
 
-        {/* 2. CONCERN */}
-        <section data-service-section="concern" className={s.section}>
-          <div className={`${s.wrap} ${s.split}`}>
-            <div className={s.stickyCol}>
-              <TitleCard kicker="꺼짐의 원인" title="Why it sags" />
-              <Mascot
-                src="/images/sofa/mascot-diagnose.png"
-                alt="꺼진 소파 쿠션을 손으로 눌러 확인하는 리스토리 기사 캐릭터"
-                width={1168}
-                height={880}
-                className={s.mascotDiagnose}
-                bubble="어디가 꺼졌는지부터 볼게요"
-              />
-            </div>
-            <div className={s.glass}>
-              <InkText
-                lines={[
-                  "겉은 아직 멀쩡한데",
-                  "앉는 자리만 푹 꺼졌다면,",
-                  "바꾸기 전에",
-                  "속부터 확인해 볼 때입니다.",
-                ]}
-              />
-              <InView className={s.concernBody}>
-                <p className={`${s.body} ${s.fade}`}>
-                  소파가 꺼지는 이유는 하나가 아닙니다. 오래 눌린 스펀지,
-                  늘어난 밴드, 자리를 벗어난 스프링처럼 원인이 겹쳐 있는 경우가 많습니다.
-                </p>
-                <p className={`${s.body} ${s.fade}`} style={{ transitionDelay: "0.12s" }}>
-                  쿠션뿐 아니라 아래에서 몸을 받쳐주는 구조까지 함께 살펴보고,
-                  필요한 자재와 보강 방법은 상태를 확인한 뒤 정합니다.
-                </p>
-              </InView>
-            </div>
-          </div>
-        </section>
+        {/* 2. CONCERN: 2026-12-16 삭제 (자리는 위 누적 시공 점판으로) */}
 
         {/* 거대한 회색 영문 — 스크롤에 따라 좌우로 흐름 */}
         <Scrub className={s.marquee} aria-hidden="true">
@@ -636,17 +737,7 @@ export default function SofaCushionLanding({ keyword }: Props) {
           </div>
         </section>
 
-        {/* 7. VIDEO */}
-        <section data-service-section="video" className={s.section}>
-          <div className={s.wrap}>
-            <div className={s.videoHead}>
-              <TitleCard kicker="실제 시공 영상" title="Movie" />
-            </div>
-            <div className={`${s.glass} ${s.videoCard}`}>
-              <YouTubeFacade videoId="WkxTbZnYz6c" title="리스토리 소파 쿠션 복원 시공 영상" label="리스토리 소파 꺼짐 복원 수리 현장 영상 재생" />
-            </div>
-          </div>
-        </section>
+        {/* 7. VIDEO: 2026-12-16 전자책 바로 밑으로 올림 (자동 재생) */}
 
         {/* 8. FAQ */}
         <section data-service-section="faq" id="guide-faq" className={s.section}>

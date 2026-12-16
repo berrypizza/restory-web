@@ -1,0 +1,308 @@
+/* 소파 랜딩 히어로 (2026-12-16 개편)
+   흰 바탕 + 옅은 설계도 격자, 왼쪽 큰 글씨(지역 키워드 · 공장 입고 X · 왕복 운반비 X),
+   오른쪽 소파 분해 그림, 아래 전화번호 + 카톡 버튼 */
+
+.hero {
+  position: relative;
+  background: #fff;
+}
+
+/* 옅은 파란 설계도 격자 — 그림 쪽(오른쪽 아래)만 보이게 */
+.grid {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(42, 102, 240, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(42, 102, 240, 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 75% 60% at 70% 78%, #000 15%, transparent 72%);
+}
+
+/* 맨 아래 자 눈금 */
+.ruler {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 14px;
+  z-index: 0;
+  pointer-events: none;
+  border-top: 1px solid rgba(42, 102, 240, 0.16);
+  background:
+    repeating-linear-gradient(90deg, rgba(42, 102, 240, 0.4) 0 1px, transparent 1px 40px) top left / 100% 10px no-repeat,
+    repeating-linear-gradient(90deg, rgba(42, 102, 240, 0.22) 0 1px, transparent 1px 8px) top left / 100% 5px no-repeat;
+}
+
+.inner {
+  /* z-index 없음: 쌓임 맥락을 만들지 않아야 그림(.art)의 곱하기가 뒤 격자와 섞임 */
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "copy"
+    "art"
+    "contact";
+  row-gap: 20px;
+  padding-top: 24px;
+  padding-bottom: 40px;
+}
+
+.copy {
+  grid-area: copy;
+  min-width: 0;
+}
+
+/* 소파 선 아이콘 + 리스토리 스튜디오 + 파란 지역 키워드(h1) */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.brandIcon {
+  flex: none;
+  width: 64px;
+  height: auto;
+  color: #191f28;
+}
+
+.brandText {
+  min-width: 0;
+}
+
+.brandSmall {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #333d4b;
+}
+
+.brandTitle {
+  margin: 0;
+  font-size: clamp(28px, 8vw, 46px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  color: #2a66f0;
+}
+
+/* 공장 입고 X / 왕복 운반비 X */
+.punch {
+  margin: 22px 0 0;
+  display: flex;
+  flex-direction: column;
+  font-size: clamp(38px, 11vw, 76px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+  color: #191f28;
+}
+
+.punch b {
+  font-family: var(--display);
+  font-weight: 800;
+  color: #2a66f0;
+  letter-spacing: 0;
+  margin-left: 0.12em;
+}
+
+.sub {
+  margin: 18px 0 0;
+  font-size: clamp(18px, 4.8vw, 26px);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+  color: #4e5968;
+}
+
+.sub strong {
+  font-weight: 800;
+  color: #191f28;
+  background: linear-gradient(transparent 58%, rgba(49, 130, 246, 0.24) 58%, rgba(49, 130, 246, 0.24) 92%, transparent 92%);
+}
+
+/* 소파 분해 그림 — 흰 바탕이 격자에 겹쳐 보이도록 곱하기 */
+.art {
+  grid-area: art;
+  position: relative;
+  margin: 0 -8px;
+  mix-blend-mode: multiply;
+}
+
+.art img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.contact {
+  grid-area: contact;
+  min-width: 0;
+}
+
+.contactLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #191f28;
+}
+
+.contactLabel svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.contactRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.phone {
+  font-family: var(--display);
+  font-size: clamp(32px, 9vw, 54px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #2a66f0;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.phone:hover {
+  color: #1b54d8;
+}
+
+.kakao {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 20px;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.kakao svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* 첫 화면 등장: 글은 아래에서 살짝, 그림은 조금 늦게 */
+.copy > *,
+.contact {
+  animation: sofaHeroUp 0.8s cubic-bezier(0.19, 1, 0.22, 1) both;
+}
+
+.copy > :nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.copy > :nth-child(3) {
+  animation-delay: 0.16s;
+}
+
+.contact {
+  animation-delay: 0.24s;
+}
+
+.art {
+  animation: sofaHeroArt 1s cubic-bezier(0.19, 1, 0.22, 1) 0.12s both;
+}
+
+@keyframes sofaHeroUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sofaHeroArt {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy > *,
+  .contact,
+  .art {
+    animation: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .inner {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    grid-template-areas:
+      "copy art"
+      "contact art";
+    grid-template-rows: auto 1fr;
+    column-gap: 32px;
+    row-gap: 40px;
+    align-items: start;
+    padding-top: 56px;
+    padding-bottom: 72px;
+  }
+
+  .brandIcon {
+    width: 84px;
+  }
+
+  .brandSmall {
+    font-size: 17px;
+  }
+
+  .brandTitle {
+    font-size: clamp(36px, 3.4vw, 50px);
+  }
+
+  .punch {
+    margin-top: 34px;
+    font-size: clamp(56px, 5.4vw, 80px);
+  }
+
+  .sub {
+    margin-top: 24px;
+  }
+
+  .art {
+    align-self: center;
+    margin: 0 -24px 0 0;
+  }
+
+  .contact {
+    align-self: end;
+  }
+
+  .contactLabel {
+    font-size: 19px;
+  }
+
+  .kakao {
+    height: 56px;
+    font-size: 18px;
+  }
+}

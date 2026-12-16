@@ -8,9 +8,8 @@ import golillaStyles from "./count.module.css";
 // 2) 계속 스크롤하면 점판으로 확 줌인: 점이 커지면서 하나하나가 리스토리 상부장 before 사진으로 바뀐다.
 // 사진은 히어로 벽과 같은 묶음(atlas)을 쓴다. 칸 순서·지역 이름은 scripts/golillaupper-atlas.browser.js와 같다.
 // 리스토리 상부장 랜딩도 같은 효과를 색만 바꿔 쓴다 (app/components/landing/premium/CountDotsSection, 2026-12-16).
-const TOTAL = 3000;
+const DEFAULT_TOTAL = 3000;
 const COUNT_MS = 2600;
-const PHOTOS = 42;
 const ATLAS_COLS = 8;
 const NAV_H = 55;
 
@@ -30,8 +29,17 @@ type CountDotsProps = {
   stillOnReducedMotion?: boolean;
   /** section에 붙일 data-* 등 */
   sectionAttrs?: Readonly<Record<string, string>>;
+  /** 점 개수 = 누적 시공 건수 (기본 3,000) */
+  total?: number;
+  /** 숫자 위 한 줄 (기본: 상부장 처짐, 추락 누적 시공) */
+  lead?: string;
+  /** 다 줌인했을 때 뜨는 설명 (>_ 뒤) */
+  caption?: string;
+  /** 줌인 사진 묶음: 같은 칸 배치(8열)의 2048·3072폭 파일과, 칸 순서대로의 지역 이름 */
+  atlas?: { small: string; large: string; labels: readonly string[] };
 };
-const LABELS = [
+
+const DEFAULT_LABELS: readonly string[] = [
   "서울 잠실", "서울 송파구", "인천 계양구", "서울 구로구", "서울 용산", "경기 김포", "인천 당하동", "서울 마포구",
   "서울 화곡동", "인천 부평", "서울 은평구", "경기 부천", "인천 계양구", "서울 홍제동", "서울 여의도", "서울 신림동",
   "인천 검암동", "인천 검단", "인천", "인천 석남동", "경기 부천", "서울 화곡동", "서울 사당동", "인천 서구",
@@ -39,6 +47,12 @@ const LABELS = [
   "경기 광명", "서울 여의도", "서울 용산", "인천 부평", "경기 부천", "경기 일산", "서울 목동", "서울 구로구",
   "서울 신림동", "서울 마포구",
 ];
+
+const DEFAULT_ATLAS = {
+  small: "/images/golillaupper/atlas-2048.webp",
+  large: "/images/golillaupper/atlas-3072.webp",
+  labels: DEFAULT_LABELS,
+};
 
 // 매번 같은 결과가 나오는 난수 (새로고침해도 같은 모양)
 function random(seed: number) {
@@ -60,7 +74,16 @@ export default function CountDots({
   colors,
   stillOnReducedMotion = false,
   sectionAttrs,
+  total = DEFAULT_TOTAL,
+  lead = "상부장 처짐, 추락 누적 시공",
+  caption = "전부 리스토리 실제 상부장 before 현장",
+  atlas: atlasFiles = DEFAULT_ATLAS,
 }: CountDotsProps = {}) {
+  const TOTAL = total;
+  const LABELS = atlasFiles.labels;
+  const PHOTOS = LABELS.length;
+  const atlasSmall = atlasFiles.small;
+  const atlasLarge = atlasFiles.large;
   const styles = classes;
   const DIM = colors?.dim ?? GOLILLA_COLORS.dim;
   const LIT = colors?.lit ?? GOLILLA_COLORS.lit;
@@ -140,19 +163,51 @@ export default function CountDots({
     let countStart = 0;
     let raf = 0;
 
-    // 점마다 사진 하나. 왼쪽·위 이웃과 같은 사진이 붙지 않게
+    // 점마다 사진 하나. 다 줌인하면 한 화면에 사진이 PC 가로 5 · 세로 3줄, 폰 가로 3 · 세로 6줄쯤 보인다.
+    // 사진 번호 = (A·열 + S·행) mod 사진 수 로 규칙적으로 깔면, 그 크기 안에서는 같은 사진이 절대 두 번 나오지 않는다.
+    // 그런 A·S 가운데 같은 사진끼리 가장 멀리 떨어지는 것을 고른다 (2026-12-16, 무작위 배치는 줌인 화면에 같은 사진이 겹쳐 보였음).
+    const lattice = (() => {
+      const P = PHOTOS;
+      const hits = (A: number, S: number, dr: number, dc: number) => (A * dc + S * dr) % P === 0;
+      const clear = (A: number, S: number, R: number, C: number) => {
+        for (let dr = 0; dr <= R; dr++) {
+          for (let dc = -C; dc <= C; dc++) {
+            if (dr === 0 && dc <= 0) continue;
+            if (hits(A, S, dr, dc)) return false;
+          }
+        }
+        return true;
+      };
+      const gap = (A: number, S: number) => {
+        let d = Infinity;
+        for (let dr = 0; dr < P; dr++) {
+          for (let dc = -P; dc <= P; dc++) {
+            if ((dr === 0 && dc <= 0) || !hits(A, S, dr, dc)) continue;
+            d = Math.min(d, dr * dr + dc * dc);
+          }
+        }
+        return d;
+      };
+      const coprime = (a: number, b: number): boolean => (b === 0 ? a === 1 : coprime(b, a % b));
+      // 넓은 화면부터 맞춰 보고, 사진이 너무 적으면 범위를 줄인다
+      for (const [r1, c1, r2, c2] of [[3, 4, 5, 2], [2, 4, 5, 2], [2, 3, 4, 2], [1, 2, 2, 1]]) {
+        let best: { A: number; S: number; d: number } | null = null;
+        for (let A = 1; A < P; A++) {
+          if (!coprime(A, P)) continue;
+          for (let S = 1; S < P; S++) {
+            if (!clear(A, S, r1, c1) || !clear(A, S, r2, c2)) continue;
+            const d = gap(A, S);
+            if (!best || d > best.d) best = { A, S, d };
+          }
+        }
+        if (best) return best;
+      }
+      return { A: 1, S: Math.min(6, P - 1), d: 0 };
+    })();
     const assignPhotos = () => {
-      const r = random(7);
       photoOf = new Uint8Array(TOTAL);
       for (let i = 0; i < TOTAL; i++) {
-        let k = Math.floor(r() * PHOTOS);
-        for (let tries = 0; tries < 8; tries++) {
-          const left = i % cols > 0 ? photoOf[i - 1] : -1;
-          const up = i >= cols ? photoOf[i - cols] : -1;
-          if (k !== left && k !== up) break;
-          k = (k + 1 + Math.floor(r() * 5)) % PHOTOS;
-        }
-        photoOf[i] = k;
+        photoOf[i] = (lattice.A * (i % cols) + lattice.S * Math.floor(i / cols)) % PHOTOS;
       }
     };
 
@@ -346,7 +401,7 @@ export default function CountDots({
       ([entry]) => {
         if (!entry.isIntersecting) return;
         near.disconnect();
-        img.src = small ? "/images/golillaupper/atlas-2048.webp" : "/images/golillaupper/atlas-3072.webp";
+        img.src = small ? atlasSmall : atlasLarge;
       },
       { rootMargin: "150% 0px" },
     );
@@ -388,20 +443,20 @@ export default function CountDots({
       ro.disconnect();
       window.removeEventListener("scroll", onScroll);
     };
-  }, [DIM, LIT, CHIP_BG, CHIP_TEXT, stillOnReducedMotion]);
+  }, [DIM, LIT, CHIP_BG, CHIP_TEXT, stillOnReducedMotion, TOTAL, LABELS, PHOTOS, atlasSmall, atlasLarge]);
 
   return (
     <section
       {...sectionAttrs}
       ref={sectionRef}
       className={styles.dotsSection}
-      aria-label="상부장 처짐, 추락 누적 시공 3,000건 이상"
+      aria-label={`${lead} ${TOTAL.toLocaleString("ko-KR")}건 이상`}
     >
       <div ref={stageRef} className={styles.dotStage}>
         <canvas ref={canvasRef} className={styles.dotCanvas} aria-hidden="true" />
         <div ref={textRef} className={styles.dotText}>
           <p className={styles.label}>{"// 누적 시공"}</p>
-          <p className={styles.lead}>상부장 처짐, 추락 누적 시공</p>
+          <p className={styles.lead}>{lead}</p>
           <p className={styles.tally} aria-hidden="true">
             <span ref={tallyRef}>0</span>
             <span ref={plusRef} className={styles.plus} style={{ opacity: 0 }}>
@@ -414,7 +469,7 @@ export default function CountDots({
           <i aria-hidden="true" />점 하나 = 시공 1건
         </p>
         <p ref={captionRef} className={styles.dotCaption} style={{ opacity: 0 }}>
-          <span className={styles.plus}>&gt;_</span> 전부 리스토리 실제 상부장 before 현장
+          <span className={styles.plus}>&gt;_</span> {caption}
         </p>
       </div>
     </section>

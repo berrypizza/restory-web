@@ -13,6 +13,14 @@ const RESTORY_COLORS = {
 
 const SECTION_ATTRS = { "data-service-section": "count" };
 
-export default function CountDotsSection() {
-  return <CountDots classes={styles} colors={RESTORY_COLORS} stillOnReducedMotion sectionAttrs={SECTION_ATTRS} />;
+type CountDotsSectionProps = {
+  total?: number;
+  lead?: string;
+  caption?: string;
+  atlas?: { small: string; large: string; labels: readonly string[] };
+};
+
+// 기본 = 상부장 (3,000건 · 상부장 before 사진). 소파 페이지는 2,000건 · 소파 before 사진을 넘긴다 (2026-12-16)
+export default function CountDotsSection(props: CountDotsSectionProps) {
+  return <CountDots classes={styles} colors={RESTORY_COLORS} stillOnReducedMotion sectionAttrs={SECTION_ATTRS} {...props} />;
 }
