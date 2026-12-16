@@ -1,0 +1,171 @@
+/* 누적 시공 3,000+건 — 리스토리 토스 톤 (연회색 바탕 · 파란 점 · Pretendard).
+   클래스 이름은 app/golillaupper/count/count.module.css와 같아야 한다 (CountDots가 이 이름으로 찾는다).
+   점·칩 색은 CountDotsSection.tsx에서 넘긴다. */
+
+.dotsSection {
+  --nav-h: 65px; /* 리스토리 상단바 64px + 밑줄 1px */
+  position: relative;
+  height: 320svh;
+  background: #f9fafb;
+  color: #191f28;
+  font-family: var(--sans, "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif);
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .dotsSection {
+    --nav-h: 57px;
+  }
+}
+
+.dotStage {
+  --dots-bottom: 64px; /* 점판 아래 비울 높이 (CountDots가 읽는다, px 숫자만) */
+  position: sticky;
+  top: var(--nav-h);
+  height: calc(100svh - var(--nav-h));
+  min-height: 560px;
+  overflow: hidden;
+}
+
+.dotCanvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dotText {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: clamp(28px, 7vh, 72px);
+  padding: 0 20px;
+  pointer-events: none;
+}
+
+.label {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #2a66f0;
+}
+
+/* 제목 줄: 페이지 다른 제목처럼 파란 형광펜 */
+.lead {
+  display: inline;
+  margin: 0;
+  padding: 0 0.06em;
+  font-size: clamp(22px, 3vw, 32px);
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.03em;
+  color: #191f28;
+  word-break: keep-all;
+  background-image: linear-gradient(rgba(49, 130, 246, 0.24), rgba(49, 130, 246, 0.24));
+  background-repeat: no-repeat;
+  background-position: 0 90%;
+  background-size: 100% 0.44em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.tally {
+  margin: 14px 0 0;
+  font-size: clamp(64px, 14vw, 150px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: #191f28;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  margin-left: 0.08em;
+  font-size: 0.34em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #191f28;
+}
+
+.plus {
+  color: #2a66f0;
+}
+
+.legend {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #8b95a1;
+}
+
+.legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #2a66f0;
+  vertical-align: 0;
+}
+
+.dotLegend {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+}
+
+/* 줌 끝 무렵 뜨는 설명 칩 */
+.dotCaption {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  margin: 0;
+  padding: 11px 18px;
+  transform: translateX(-50%);
+  border: 1px solid #e5e8eb;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-size: 14px;
+  font-weight: 600;
+  color: #191f28;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dotCaption .plus {
+  font-weight: 700;
+}
+
+/* 폰: 화면 맨 아래 상담 바(약 59px)에 가리지 않게 설명을 올리고 점판도 그만큼 줄인다 */
+@media (max-width: 767px) {
+  .dotStage {
+    --dots-bottom: 116px;
+  }
+
+  .dotLegend {
+    bottom: 76px;
+  }
+
+  .dotCaption {
+    bottom: 80px;
+  }
+}
+
+/* 움직임 줄이기: 줌 스크롤 없이 숫자·점이 다 켜진 한 장 */
+@media (prefers-reduced-motion: reduce) {
+  .dotsSection {
+    height: auto;
+  }
+
+  .dotStage {
+    position: relative;
+    top: 0;
+    height: min(calc(100svh - var(--nav-h)), 820px);
+  }
+}

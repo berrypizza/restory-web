@@ -26,6 +26,7 @@ import {
 } from "./premium/Blocks";
 import { display } from "./premium/fonts";
 import s from "./premium/premium.module.css";
+import CountDotsSection from "./premium/CountDotsSection";
 
 /* ─────────────────────────────────────────
    CONSTANTS
@@ -261,6 +262,7 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
           </div>
         </div>
       </section>
+      <CountDotsSection />
 
       {/* ── 이하 본문: 뒤에 흐린 빛 구체가 떠다니고, 내용은 반투명 유리 카드 위에 ── */}
       <Scrub className={s.glassZone}>
