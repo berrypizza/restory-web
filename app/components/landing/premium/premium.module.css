@@ -4613,3 +4613,81 @@ button:hover .rollChar {
     transition: none;
   }
 }
+
+/* 사진 세 장 콜라주 → 정돈된 격자 (2026-12-16): 겹침·스크롤 따라 움직임 없앰.
+   큰 사진 한 줄 + 아래 두 장 나란히 */
+.collage {
+  position: static;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  aspect-ratio: auto;
+  margin-bottom: 32px;
+}
+
+.collageItem {
+  position: relative;
+  inset: auto;
+  width: auto;
+  translate: none;
+  will-change: auto;
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.collageBig {
+  grid-column: 1 / -1;
+  aspect-ratio: 16 / 10;
+}
+
+.collageMid,
+.collageSmall {
+  aspect-ratio: 4 / 5;
+}
+
+/* 흰 배경 경첩 사진은 카드 회색에 녹아들게 */
+.collageItem[data-plain] {
+  background: var(--card);
+}
+
+.collageItem[data-plain] img {
+  padding: 8% 12% 30%;
+  mix-blend-mode: multiply;
+}
+
+@media (min-width: 900px) {
+  .collage {
+    gap: 16px;
+  }
+}
+
+/* 콜라주 사진 위 라벨 (타사 문짝 / 무료교체) */
+.collageTag {
+  position: absolute;
+  z-index: 2;
+  left: 12px;
+  bottom: 12px;
+  max-width: calc(100% - 24px);
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(25, 31, 40, 0.72);
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.collageTagBlue {
+  background: var(--blue);
+}
+
+@media (min-width: 900px) {
+  .collageTag {
+    left: 16px;
+    bottom: 16px;
+    padding: 7px 12px;
+    font-size: 15px;
+  }
+}

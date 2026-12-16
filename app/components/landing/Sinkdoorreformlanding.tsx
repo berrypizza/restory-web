@@ -413,20 +413,21 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
                 />
               </div>
                 <div className={s.glass}>
-                  {/* 사진 세 장 콜라주 (ntt-west 신입채용 무드): 물에 불은 문짝 · 제로조인트 엣지 · 댐핑 경첩
-                      스크롤에 따라 각자 다른 속도로 살짝 움직임 */}
-                  <Scrub className={s.collage} aria-label="물에 불은 문짝, 제로조인트 엣지 비교, 댐핑 경첩 사진">
+                  {/* 사진 세 장: 위에 제로조인트 엣지 · 댐핑 경첩, 아래에 물에 불은 타사 문짝 */}
+                  <Scrub className={s.collage} aria-label="제로조인트 엣지 비교, 댐핑 경첩, 물에 불은 타사 문짝 사진">
                     <span className={s.collageGhost} aria-hidden="true">
                       ZERO JOINT
                     </span>
-                    <div className={`${s.collageItem} ${s.collageBig}`}>
-                      <Image src="/images/door/edge-water-damage.jpg" alt="모서리로 물이 스며들어 불어 터진 싱크대 문짝" fill className="object-cover" style={{ objectPosition: "50% 45%" }} sizes="(min-width: 900px) 420px, 60vw" />
-                    </div>
                     <div className={`${s.collageItem} ${s.collageMid}`}>
                       <Image src="/images/door/zerojoint-hotmelt-comparison.png" alt="핫멜트 엣지와 PET 제로조인트 엣지 모서리 비교" fill className="object-cover" style={{ objectPosition: "50% 0%" }} sizes="(min-width: 900px) 300px, 46vw" />
                     </div>
                     <div className={`${s.collageItem} ${s.collageSmall}`} data-plain>
-                      <Image src="/images/sink-door-gear.png" alt="싱크대 문짝 댐핑 경첩" fill className="object-contain" sizes="(min-width: 900px) 220px, 34vw" />
+                      <Image src="/images/sink-door-gear.png" alt="싱크대 문짝 댐핑 경첩" fill className="object-contain" sizes="(min-width: 900px) 300px, 46vw" />
+                      <span className={`${s.collageTag} ${s.collageTagBlue}`}>댐핑 스무스 경첩으로 무료교체</span>
+                    </div>
+                    <div className={`${s.collageItem} ${s.collageBig}`}>
+                      <Image src="/images/door/edge-water-damage.jpg" alt="모서리로 물이 스며들어 불어 터진 타사 싱크대 문짝" fill className="object-cover" style={{ objectPosition: "50% 45%" }} sizes="(min-width: 900px) 620px, 92vw" />
+                      <span className={s.collageTag}>타사 문짝</span>
                     </div>
                   </Scrub>
                   <div className={`${s.vennWrap} ${s.vennCenter}`}>
