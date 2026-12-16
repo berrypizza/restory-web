@@ -1,19 +1,36 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import styles from "./count.module.css";
+import golillaStyles from "./count.module.css";
 
 // 누적 시공 3,000+건 (시안 3개 중 2번 "점 → before 사진 줌인", 2026-12-10)
 // 1) 화면에 들어오면 점 3,000개(점 하나 = 시공 1건)에 주황 불이 흩어진 순서로 켜지며 숫자가 올라간다.
 // 2) 계속 스크롤하면 점판으로 확 줌인: 점이 커지면서 하나하나가 리스토리 상부장 before 사진으로 바뀐다.
 // 사진은 히어로 벽과 같은 묶음(atlas)을 쓴다. 칸 순서·지역 이름은 scripts/golillaupper-atlas.browser.js와 같다.
+// 리스토리 상부장 랜딩도 같은 효과를 색만 바꿔 쓴다 (app/components/landing/premium/CountDotsSection, 2026-12-16).
 const TOTAL = 3000;
 const COUNT_MS = 2600;
 const PHOTOS = 42;
 const ATLAS_COLS = 8;
-const DIM = "rgba(246, 242, 234, 0.08)";
-const LIT = "#e8571a";
 const NAV_H = 55;
+
+// 기본값 = 고릴라상부장 (검정 바탕 · 주황 불)
+const GOLILLA_COLORS = {
+  dim: "rgba(246, 242, 234, 0.08)", // 꺼진 점
+  lit: "#e8571a", // 켜진 점 · 지역 칩의 >_
+  chipBg: "rgba(15, 13, 11, 0.72)", // 사진 위 지역 칩 바탕
+  chipText: "rgba(246, 242, 234, 0.92)", // 지역 칩 글자
+};
+
+type CountDotsProps = {
+  /** count.module.css와 같은 클래스 이름을 가진 CSS 모듈 (안 주면 고릴라 모습) */
+  classes?: Readonly<Record<string, string>>;
+  colors?: Partial<typeof GOLILLA_COLORS>;
+  /** prefers-reduced-motion이면 줌 없이 숫자·점이 다 보인 한 장으로 멈춘다 (CSS도 높이를 줄여야 함) */
+  stillOnReducedMotion?: boolean;
+  /** section에 붙일 data-* 등 */
+  sectionAttrs?: Readonly<Record<string, string>>;
+};
 const LABELS = [
   "서울 잠실", "서울 송파구", "인천 계양구", "서울 구로구", "서울 용산", "경기 김포", "인천 당하동", "서울 마포구",
   "서울 화곡동", "인천 부평", "서울 은평구", "경기 부천", "인천 계양구", "서울 홍제동", "서울 여의도", "서울 신림동",
@@ -38,7 +55,17 @@ const smooth = (v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export default function CountDots() {
+export default function CountDots({
+  classes = golillaStyles,
+  colors,
+  stillOnReducedMotion = false,
+  sectionAttrs,
+}: CountDotsProps = {}) {
+  const styles = classes;
+  const DIM = colors?.dim ?? GOLILLA_COLORS.dim;
+  const LIT = colors?.lit ?? GOLILLA_COLORS.lit;
+  const CHIP_BG = colors?.chipBg ?? GOLILLA_COLORS.chipBg;
+  const CHIP_TEXT = colors?.chipText ?? GOLILLA_COLORS.chipText;
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -102,6 +129,10 @@ export default function CountDots() {
     let zMax = 20;
     let fx = 0;
     let fy = 0;
+    let navH = NAV_H;
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = stillOnReducedMotion && reduceMotion;
 
     let lit = 0;
     let counting = false;
@@ -137,8 +168,13 @@ export default function CountDots() {
         rows = Math.ceil(TOTAL / cols);
         assignPhotos();
       }
+      const stageCss = getComputedStyle(stage);
+      // 무대가 멈추는 높이 = 위 네브바 높이 (고릴라 55px, 리스토리 57/65px)
+      navH = parseFloat(stageCss.top) || NAV_H;
+      // 점판 아래로 비워 둘 높이 (리스토리 폰은 하단 상담 바만큼 더 비운다)
+      const bottomRoom = parseFloat(stageCss.getPropertyValue("--dots-bottom")) || 64;
       const top = text.offsetTop + text.offsetHeight + 22;
-      const avail = H - top - 64;
+      const avail = H - top - bottomRoom;
       pitch = Math.min(Math.min(W - 40, 940) / cols, avail / rows);
       gx0 = (W - pitch * cols) / 2;
       gy0 = top;
@@ -151,9 +187,10 @@ export default function CountDots() {
 
     // 0~1: 무대가 멈춘 뒤 얼마나 스크롤했나
     const zoomProgress = () => {
+      if (still) return 0;
       const r = section.getBoundingClientRect();
       const run = section.offsetHeight - stage.offsetHeight;
-      const p = clamp01((NAV_H - r.top) / Math.max(1, run));
+      const p = clamp01((navH - r.top) / Math.max(1, run));
       return smooth((p - 0.12) / 0.78);
     };
 
@@ -264,13 +301,13 @@ export default function CountDots() {
               const h = fs * 2;
               const lx = x + fs * 0.7;
               const ly = y + d - h - fs * 0.7;
-              g.fillStyle = "rgba(15, 13, 11, 0.72)";
+              g.fillStyle = CHIP_BG;
               g.beginPath();
               g.roundRect(lx, ly, w, h, h / 2);
               g.fill();
               g.fillStyle = LIT;
               g.fillText(">_", lx + fs * 0.7, ly + h / 2);
-              g.fillStyle = "rgba(246, 242, 234, 0.92)";
+              g.fillStyle = CHIP_TEXT;
               g.fillText(name, lx + fs * 0.7 + promptW, ly + h / 2);
             }
           }
@@ -285,6 +322,8 @@ export default function CountDots() {
       caption.style.opacity = String(clamp01((t - 0.7) / 0.2));
     };
 
+    // 사진 묶음은 점판이 가까워질 때 받는다 (고릴라는 히어로에서 이미 받아 둔 파일, 리스토리는 여기서 처음 받는다).
+    // 줌이 없는 정지 모드면 받지 않는다.
     const img = new Image();
     img.decoding = "async";
     img.onload = () => {
@@ -303,9 +342,16 @@ export default function CountDots() {
       }
       schedule();
     };
-    img.src = small ? "/images/golillaupper/atlas-2048.webp" : "/images/golillaupper/atlas-3072.webp";
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        near.disconnect();
+        img.src = small ? "/images/golillaupper/atlas-2048.webp" : "/images/golillaupper/atlas-3072.webp";
+      },
+      { rootMargin: "150% 0px" },
+    );
+    if (!still) near.observe(section);
 
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const io = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting || counted || counting) return;
@@ -336,14 +382,21 @@ export default function CountDots() {
 
     return () => {
       cancelAnimationFrame(raf);
+      img.onload = null;
+      near.disconnect();
       io.disconnect();
       ro.disconnect();
       window.removeEventListener("scroll", onScroll);
     };
-  }, []);
+  }, [DIM, LIT, CHIP_BG, CHIP_TEXT, stillOnReducedMotion]);
 
   return (
-    <section ref={sectionRef} className={styles.dotsSection} aria-label="상부장 처짐, 추락 누적 시공 3,000건 이상">
+    <section
+      {...sectionAttrs}
+      ref={sectionRef}
+      className={styles.dotsSection}
+      aria-label="상부장 처짐, 추락 누적 시공 3,000건 이상"
+    >
       <div ref={stageRef} className={styles.dotStage}>
         <canvas ref={canvasRef} className={styles.dotCanvas} aria-hidden="true" />
         <div ref={textRef} className={styles.dotText}>
