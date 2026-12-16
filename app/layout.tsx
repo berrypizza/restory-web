@@ -79,6 +79,10 @@ export default function RootLayout({
       <head>
         <link
           rel="stylesheet"
+          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+        />
+        <link
+          rel="stylesheet"
           href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.1/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css"
         />
       </head>
@@ -86,7 +90,7 @@ export default function RootLayout({
         style={{
           backgroundColor: "#fff",
           fontFamily:
-            "'Wanted Sans Variable', 'Wanted Sans', -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
+            "'Pretendard Variable', Pretendard, 'Wanted Sans Variable', -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
         }}>
         <LocalBusinessJsonLd />
         <LayoutBody analytics={<><Analytics /><GoogleAnalytics gaId="G-ZT8HRBBXVR" /></>}>{children}</LayoutBody>

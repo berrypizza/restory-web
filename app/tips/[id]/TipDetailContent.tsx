@@ -158,7 +158,7 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
       className="bg-white min-h-screen"
       style={{
         fontFamily:
-          "'Wanted Sans Variable', 'Wanted Sans', -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
+          "'Pretendard Variable', Pretendard, 'Wanted Sans Variable', -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
       }}>
       <div className={ui.trail}><div className={ui.wrap}>
         <Breadcrumb parents={[{ href: "/tips", label: "수리 가이드" }, { href: "/tips?" + new URLSearchParams({ cat: tip.category }), label: tip.category }]} current="글 보기" />
@@ -167,11 +167,11 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
       <article className="px-5 pt-6 pb-12 md:pt-10 md:pb-16">
         <div className="mx-auto max-w-3xl">
           {/* HEADER */}
-          <div data-service-section="hero" className="border-b border-neutral-200 pb-5 md:pb-6">
-            <h1 className="text-[22px] font-black leading-[1.4] text-neutral-900 md:text-[28px]">
+          <div data-service-section="hero" className="border-b border-[#f2f4f6] pb-5 md:pb-6">
+            <h1 className="text-[24px] font-extrabold leading-[1.38] tracking-[-0.03em] text-[#191f28] md:text-[32px]">
               {tip.title}
             </h1>
-            <div className="mt-3 flex items-center gap-3 text-[12px] text-neutral-400 md:text-[13px]">
+            <div className="mt-3 flex items-center gap-3 text-[13px] text-[#8b95a1] md:text-[14px]">
               <span className="flex items-center gap-1">
                 <svg
                   width="14"
@@ -200,31 +200,29 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
 
           {/* CTA BOX */}
           <div data-service-section="contact"
-            className="mt-12 rounded-2xl overflow-hidden"
-            style={{
-              background: "linear-gradient(135deg, #1f66ff 0%, #003bbb 100%)",
-            }}>
+            className="mt-12 overflow-hidden rounded-3xl"
+            style={{ background: "#191f28" }}>
             <div className="p-6 text-center text-white md:p-8">
               <p data-service-anchor
                 className="text-[14px] font-medium"
                 style={{ color: "rgba(255,255,255,0.7)" }}>
                 가구 수리가 필요하신가요?
               </p>
-              <p className="mt-1 text-[22px] font-black md:text-[26px]">
+              <p className="mt-1 text-[22px] font-extrabold tracking-[-0.03em] md:text-[26px]">
                 리스토리에서 📞 무료 견적 받기
               </p>
               <div className="mx-auto mt-5 flex max-w-sm flex-col gap-2.5 sm:flex-row">
                 <a
                   href={PHONE}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-white py-3.5 text-[15px] font-extrabold text-[#1f66ff]">
+                  className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white/10 py-4 text-[16px] font-bold text-white">
                   📞 전화 문의
                 </a>
                 <a
                   href={KAKAO_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl py-3.5 text-[15px] font-extrabold"
-                  style={{ background: "#FEE500", color: "#1a1a1a" }}>
+                  className="flex flex-1 items-center justify-center gap-2 rounded-2xl py-4 text-[16px] font-bold"
+                  style={{ background: "#FEE500", color: "#191919" }}>
                   <KakaoIcon size={18} />
                   {KAKAO_CTA_LABEL}
                 </a>
@@ -243,7 +241,7 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
           {/* RELATED */}
           {related.length > 0 && (
             <div data-service-section="related" className="mt-10">
-              <h3 className="text-[17px] font-black md:text-[19px]">
+              <h3 className="text-[19px] font-extrabold tracking-[-0.02em] text-[#191f28] md:text-[21px]">
                 관련 꿀팁
               </h3>
               <div className="mt-4 flex flex-col">
@@ -251,9 +249,9 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
                   <Link
                     key={r.id}
                     href={`/tips/${r.id}`}
-                    className="group flex gap-3.5 py-3 border-b border-neutral-100 last:border-b-0"
+                    className="group flex gap-3.5 py-3.5 border-b border-[#f2f4f6] last:border-b-0"
                     style={{ textDecoration: "none" }}>
-                    <div className="relative flex-shrink-0 w-[80px] h-[60px] overflow-hidden rounded-lg bg-neutral-100">
+                    <div className="relative flex-shrink-0 w-[80px] h-[60px] overflow-hidden rounded-xl bg-[#f2f4f6]">
                       {r.thumbnail ? (
                         <Image
                           src={r.thumbnail}
@@ -269,10 +267,10 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
                       )}
                     </div>
                     <div className="flex flex-col justify-center">
-                      <p className="text-[14px] font-bold leading-[1.4] text-neutral-900 line-clamp-2 group-hover:text-[#1f66ff] transition-colors">
+                      <p className="text-[15px] font-semibold leading-[1.45] text-[#191f28] line-clamp-2 group-hover:text-[#2a66f0] transition-colors">
                         {r.title}
                       </p>
-                      <span className="mt-1 text-[11px] text-neutral-400">
+                      <span className="mt-1 text-[12px] text-[#8b95a1]">
                         👁 {(viewCounts[r.id] ?? r.views).toLocaleString()}
                       </span>
                     </div>
@@ -286,7 +284,7 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
           <div className="mt-8 flex justify-center">
             <Link
               href="/tips"
-              className="inline-flex items-center gap-1 rounded-full border border-neutral-300 px-6 py-2.5 text-[14px] font-bold text-neutral-600 hover:border-[#1f66ff] hover:text-[#1f66ff] transition-colors"
+              className="inline-flex items-center gap-1 rounded-2xl bg-[#f2f4f6] px-6 py-3 text-[15px] font-semibold text-[#4e5968] hover:bg-[#e5e8eb] transition-colors"
               style={{ textDecoration: "none" }}>
               수리 가이드 목록
             </Link>
@@ -302,43 +300,43 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
       {/* 마크다운 콘텐츠 스타일 */}
       <style jsx global>{`
         .tip-content .tip-h2 {
-          font-size: 20px;
-          font-weight: 900;
-          margin-top: 2.2rem;
-          margin-bottom: 0.7rem;
-          color: #111827;
+          font-size: 21px;
+          font-weight: 800;
+          margin-top: 2.4rem;
+          margin-bottom: 0.75rem;
+          color: #191f28;
           line-height: 1.4;
-          padding-bottom: 8px;
-          border-bottom: 2px solid #e5e7eb;
+          letter-spacing: -0.02em;
         }
         .tip-content .tip-h3 {
-          font-size: 17px;
-          font-weight: 800;
-          margin-top: 1.5rem;
+          font-size: 18px;
+          font-weight: 700;
+          margin-top: 1.6rem;
           margin-bottom: 0.5rem;
-          color: #1f2937;
+          color: #191f28;
+          letter-spacing: -0.02em;
           line-height: 1.4;
         }
         .tip-content .tip-p {
-          font-size: 15px;
-          line-height: 1.85;
-          color: #374151;
-          margin-bottom: 0.4rem;
+          font-size: 16px;
+          line-height: 1.75;
+          color: #333d4b;
+          margin-bottom: 0.5rem;
+          letter-spacing: -0.01em;
         }
         .tip-content .tip-quote {
-          border-left: 4px solid #1f66ff;
-          padding: 14px 18px;
+          padding: 16px 20px;
           margin: 1.2rem 0;
-          background: #f0f4ff;
-          border-radius: 0 10px 10px 0;
-          font-size: 15px;
+          background: #f2f4f6;
+          border-radius: 16px;
+          font-size: 16px;
           line-height: 1.7;
-          color: #1e40af;
-          font-weight: 500;
+          color: #333d4b;
+          font-weight: 600;
         }
         .tip-content hr {
           border: none;
-          border-top: 1px solid #e5e7eb;
+          border-top: 1px solid #f2f4f6;
           margin: 2rem 0;
         }
         .tip-content .tip-ul,
@@ -348,16 +346,16 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
         }
         .tip-content .tip-li,
         .tip-content .tip-li-num {
-          font-size: 15px;
-          line-height: 1.85;
-          color: #374151;
-          margin-bottom: 0.3rem;
+          font-size: 16px;
+          line-height: 1.75;
+          color: #333d4b;
+          margin-bottom: 0.35rem;
         }
         .tip-content .tip-table-wrap {
           overflow-x: auto;
           margin: 1.2rem 0;
-          border-radius: 12px;
-          border: 1px solid #e5e7eb;
+          border-radius: 16px;
+          border: 1px solid #e5e8eb;
         }
         .tip-content .tip-table {
           width: 100%;
@@ -366,34 +364,32 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
           min-width: 400px;
         }
         .tip-content .tip-table th {
-          background: #1f66ff;
-          color: white;
+          background: #f2f4f6;
+          color: #4e5968;
           font-weight: 700;
           padding: 11px 14px;
           text-align: center;
           white-space: nowrap;
         }
         .tip-content .tip-table td {
-          padding: 11px 14px;
-          border-top: 1px solid #e5e7eb;
+          padding: 12px 14px;
+          border-top: 1px solid #f2f4f6;
           text-align: center;
-        }
-        .tip-content .tip-table tbody tr:nth-child(even) {
-          background: #f9fafb;
+          color: #333d4b;
         }
         .tip-content .tip-link {
-          color: #1f66ff;
+          color: #2a66f0;
           font-weight: 600;
           text-decoration: underline;
           text-underline-offset: 2px;
         }
         .tip-content strong {
-          color: #1f66ff;
-          font-weight: 800;
+          color: #191f28;
+          font-weight: 700;
         }
         .tip-content .tip-img {
           width: 100%;
-          border-radius: 12px;
+          border-radius: 16px;
           margin: 1rem 0;
         }
         .tip-content code {
@@ -417,7 +413,7 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
         }
         @media (min-width: 768px) {
           .tip-content .tip-h2 {
-            font-size: 24px;
+            font-size: 26px;
           }
           .tip-content .tip-h3 {
             font-size: 20px;
@@ -425,7 +421,7 @@ export default function TipDetailContent({ tip }: { tip: Tip }) {
           .tip-content .tip-p,
           .tip-content .tip-li,
           .tip-content .tip-li-num {
-            font-size: 16px;
+            font-size: 17px;
           }
           .tip-content .tip-table {
             font-size: 15px;

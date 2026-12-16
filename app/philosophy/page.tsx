@@ -105,7 +105,7 @@ export default function PhilosophyPage() {
 
         <div className="relative z-10 mx-auto flex min-h-[min(620px,72svh)] max-w-6xl items-center px-5 py-16 md:px-6">
           <div className="max-w-3xl">
-            <p className="mb-5 text-sm font-black tracking-[0.3em] text-[#67a3ff]">
+            <p className="mb-5 text-[15px] font-bold tracking-normal text-[#67a3ff]">
               리스토리 소개
             </p>
             <h1 className="text-[44px] font-black leading-[1.04] text-white md:text-[80px]">
@@ -147,7 +147,7 @@ export default function PhilosophyPage() {
             </p>
           </div>
 
-          <div className="mt-12 border-l-4 border-[#ff6a2a] pl-6 md:mt-16 md:pl-8">
+          <div className="mt-12 border-l-4 border-[#67a3ff] pl-6 md:mt-16 md:pl-8">
             <p className="text-2xl font-black italic leading-snug text-white md:text-4xl">
               나는 지금, 무엇을 위해 일하고 있는 걸까?
             </p>
@@ -202,7 +202,7 @@ export default function PhilosophyPage() {
               <article
                 key={item.label}
                 className="rounded-lg border border-white/10 bg-white/[0.045] p-6 md:p-8">
-                <p className="text-xs font-black tracking-[0.22em] text-[#8fb4ff]">
+                <p className="text-[13px] font-bold tracking-normal text-[#8fb4ff]">
                   {item.label}
                 </p>
                 <h3 className="mt-5 text-2xl font-black leading-snug text-white">
@@ -270,19 +270,19 @@ export default function PhilosophyPage() {
             <div className="rounded-lg bg-[#171717] px-5 py-10 text-center md:px-10 md:py-12">
               <p className="text-xl font-black leading-relaxed text-white md:text-3xl">
                 "현장에서{" "}
-                <span className="text-[#ff6a2a]">
+                <span className="text-[#67a3ff]">
                   지극히 정성을 다하는 시공자
                 </span>
                 만이
               </p>
               <p className="mt-4 text-xl font-black leading-relaxed text-white md:text-3xl">
                 리스토리 스튜디오와 함께{" "}
-                <span className="text-[#ff6a2a]">
+                <span className="text-[#67a3ff]">
                   업계를 바꿀 수 있습니다.
                 </span>
                 "
               </p>
-              <div className="mx-auto mt-10 h-0.5 w-10 bg-[#ff6a2a]" />
+              <div className="mx-auto mt-10 h-0.5 w-10 bg-[#67a3ff]" />
             </div>
             <div className="overflow-hidden rounded-lg border border-white/10 bg-white">
               <Image
@@ -306,7 +306,7 @@ export default function PhilosophyPage() {
             <p className="mt-8 text-2xl font-black leading-relaxed text-white md:text-4xl">
               시공을 단순한 돈벌이가 아닌,
               <br />
-              <span className="text-[#ff6a2a]">
+              <span className="text-[#67a3ff]">
                 신념을 가지고 작은 일에도 최선을 다하는 업체
               </span>
               <br />
@@ -324,7 +324,7 @@ export default function PhilosophyPage() {
             />
             <Link
               href="/cases"
-              className="flex w-full max-w-[320px] items-center justify-center rounded-lg bg-[#ff6a2a] px-8 py-4 text-sm font-black text-white transition hover:bg-[#ef5d1f] md:w-auto">
+              className="flex w-full max-w-[320px] items-center justify-center rounded-2xl bg-[#2a66f0] px-8 py-4 text-[16px] font-bold text-white transition hover:bg-[#1f55d6] md:w-auto">
               작업 사례 보기
             </Link>
           </div>

@@ -3700,3 +3700,851 @@ button:hover .rollChar {
   border-radius: calc(var(--radius, 20px) - 8px);
   background: #000;
 }
+
+/* ═════════════════════════════════════════
+   토스 톤 (2026-12-16)
+   글과 내용은 그대로 두고 색 · 배경 · 글자 크기 · 박스만 바꿈. 위 규칙을 모두 덮어씀.
+   흰 바탕 · 토스 회색 10단계 · 파란색 하나 · Pretendard · 연회색 카드(반경 20/24)
+   장식은 끔: 빛 구체, 그레인, 큰 회색 영문, 글자 텍스처, RGB 글리치, 유리 흐림
+═════════════════════════════════════════ */
+.page {
+  --grey50: #f9fafb;
+  --grey100: #f2f4f6;
+  --grey200: #e5e8eb;
+  --grey300: #d1d6db;
+  --grey400: #b0b8c1;
+  --grey500: #8b95a1;
+  --grey600: #6b7684;
+  --grey700: #4e5968;
+  --grey800: #333d4b;
+  --grey900: #191f28;
+  --bg: #fff;
+  --paper: #fff;
+  --card: #f6f7f9;
+  --ink: var(--grey900);
+  --sub: var(--grey700);
+  --faint: var(--grey500);
+  --line: var(--grey200);
+  --ghost: var(--grey100);
+  --blue: #2a66f0;
+  --blue-soft: #eef3ff;
+  --sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --display: var(--sans);
+  --radius: 20px;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--sans);
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (min-width: 768px) {
+  .page {
+    --radius: 24px;
+  }
+}
+
+/* 장식 끄기 */
+.orb,
+.grain,
+.heroGhost,
+.scrollCue,
+.ambient,
+.marquee,
+.contactStar,
+.gtLayer,
+.glitchLayer {
+  display: none;
+}
+
+.glitchText,
+.glitch,
+.glitch .venn {
+  animation: none;
+}
+
+/* ── 히어로: 흰 바탕 · 검은 제목 · 사진은 글 아래 둥근 카드로 ── */
+.hero {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+
+.heroInner {
+  min-height: 0;
+  padding-top: 28px;
+  padding-bottom: 32px;
+  justify-content: flex-start;
+}
+
+@media (min-width: 900px) {
+  .heroInner {
+    padding-top: 64px;
+    padding-bottom: 48px;
+  }
+}
+
+.heroBg {
+  position: relative;
+  inset: auto;
+  order: 2;
+  z-index: 0;
+  transform: none;
+  width: calc(100% - var(--gutter) * 2);
+  max-width: calc(1160px - var(--gutter) * 2);
+  aspect-ratio: 16 / 10;
+  margin: 0 auto 16px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--grey100);
+}
+
+@media (min-width: 900px) {
+  .heroBg {
+    aspect-ratio: 21 / 8;
+  }
+}
+
+.heroBg img {
+  opacity: 1;
+}
+
+.heroBg::after {
+  display: none;
+}
+
+/* 전후 슬라이더가 있는 히어로는 슬라이더가 사진 역할 */
+.hero:has(.heroBa) .heroBg {
+  display: none;
+}
+
+.heroTrail > div {
+  background: transparent;
+  border-bottom-color: var(--grey100);
+}
+
+.heroEyebrow {
+  margin-bottom: 12px;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--blue);
+}
+
+.heroEyebrow::before {
+  display: none;
+}
+
+.heroTitle {
+  font-family: var(--sans);
+  font-size: clamp(34px, 4.6vw, 60px);
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+}
+
+.heroTitle .riseMask .riseLine,
+.heroTitle .riseMask:nth-child(n) .riseLine {
+  padding-right: 0;
+  background: none;
+  color: var(--ink);
+  -webkit-text-fill-color: currentColor;
+  opacity: 1;
+  animation: rise 0.8s var(--ease) both;
+}
+
+.heroCompact .heroTitle {
+  font-size: clamp(32px, 4.2vw, 52px);
+}
+
+.heroTitleSm.heroTitleSm {
+  font-size: clamp(28px, 3.6vw, 44px);
+  line-height: 1.3;
+  letter-spacing: -0.035em;
+}
+
+.heroCompact .heroInner {
+  padding-top: 28px;
+  padding-bottom: 40px;
+}
+
+@media (min-width: 900px) {
+  .heroCompact .heroInner {
+    padding-top: 56px;
+    padding-bottom: 64px;
+  }
+}
+
+.heroEn {
+  margin-top: 12px;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--grey500);
+}
+
+.heroGlass {
+  margin-top: 20px;
+  max-width: 520px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+@media (min-width: 768px) {
+  .heroGlass {
+    margin-top: 28px;
+    padding: 0;
+  }
+}
+
+.heroSplit .heroGlass {
+  max-width: none;
+}
+
+.heroSub {
+  margin-bottom: 24px;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.65;
+  letter-spacing: -0.02em;
+  color: var(--sub);
+}
+
+.heroHint {
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--grey500);
+}
+
+.heroHint a {
+  color: var(--grey700);
+  text-decoration: underline;
+  text-decoration-color: var(--grey300);
+  text-underline-offset: 3px;
+}
+
+.heroFacts {
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.heroFacts > div {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.heroFacts dt {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.heroFacts dd {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--grey600);
+}
+
+.heroBa {
+  margin-top: 24px;
+}
+
+.baBox {
+  border-radius: var(--radius);
+  background: var(--grey100);
+  box-shadow: none;
+}
+
+.baBox::after {
+  display: none;
+}
+
+.baTag,
+.compareTag,
+.pairTag {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 5px 9px;
+  border-radius: 8px;
+  color: #fff;
+  background: rgba(25, 31, 40, 0.6);
+  backdrop-filter: none;
+}
+
+.baTag[data-after],
+.compareTag[data-after],
+.pairTag[data-after] {
+  background: var(--blue);
+}
+
+/* ── 버튼: 높이 56 · 반경 16 · 그림자 없음 ── */
+.btnKakao,
+.btnGhost,
+.btnLine,
+.btnPrimary,
+.btnOnBlue,
+.btnDark {
+  min-height: 56px;
+  padding: 0 24px;
+  border-radius: 16px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: none;
+}
+
+.btnKakao:hover,
+.btnGhost:hover,
+.btnLine:hover,
+.btnPrimary:hover,
+.btnOnBlue:hover,
+.btnDark:hover {
+  transform: none;
+}
+
+.btnKakao {
+  background: #fee500;
+  color: #191919;
+}
+
+.btnKakao:hover {
+  background: #fada0a;
+}
+
+.btnDark {
+  background: var(--grey900);
+  color: #fff;
+}
+
+.btnDark:hover {
+  background: var(--grey800);
+}
+
+.btnPrimary {
+  background: var(--blue);
+}
+
+.btnPrimary:hover {
+  background: #1f55d6;
+}
+
+.btnLine {
+  background: var(--grey100);
+  color: var(--grey800);
+  border: 0;
+}
+
+.btnLine:hover {
+  background: var(--grey200);
+}
+
+.btnGhost {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: 0;
+}
+
+.btnGhost:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.ctaSteps {
+  margin-top: 14px;
+  color: var(--grey600);
+}
+
+.ctaSteps b {
+  background: var(--grey900);
+}
+
+.arrowLink {
+  gap: 4px;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--blue);
+}
+
+.arrowLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.arrowLink:hover svg {
+  transform: translateX(2px);
+}
+
+/* ── 글자 ── */
+.label {
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.labelSmall {
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.title {
+  font-family: var(--sans);
+  font-size: clamp(26px, 2.8vw, 36px);
+  font-weight: 800;
+  line-height: 1.38;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.body {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.7;
+  letter-spacing: -0.01em;
+  color: var(--sub);
+}
+
+@media (min-width: 768px) {
+  .body {
+    font-size: 17px;
+  }
+}
+
+.note {
+  font-size: 13px;
+  line-height: 1.6;
+  letter-spacing: 0;
+  color: var(--grey500);
+}
+
+.ink {
+  font-size: clamp(22px, 2.6vw, 34px);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: -0.03em;
+}
+
+.inkChar {
+  filter: none;
+}
+
+/* ── 섹션 제목: 파란 한글 꼬리표 + 작은 회색 영문 ── */
+.titleCard {
+  justify-content: flex-start;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+@media (min-width: 900px) {
+  .titleCard {
+    min-height: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+}
+
+.kicker {
+  gap: 0;
+  margin-bottom: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--blue);
+}
+
+.kicker::before {
+  display: none;
+}
+
+.cardTitle {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--grey400);
+}
+
+.kicker.kickerLg {
+  margin: 0 0 20px;
+  font-size: clamp(26px, 2.8vw, 36px);
+  font-weight: 800;
+  line-height: 1.38;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+/* ── 박스: 유리 → 연회색 카드 ── */
+.page .glass {
+  background: var(--card);
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.page .glass.titleCard {
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+
+/* 제목·설명만 담던 카드는 카드 없이 글로 (섹션 제목은 카드 밖) */
+.page .split > .glass,
+.page .glass:has(> .title:first-child, > div:first-child > .title:first-child) {
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+
+.page .split > .glass > h2 + p,
+.page .split > .glass > .riseOnLoad + * {
+  margin-top: 12px;
+}
+
+.regionBand {
+  background: var(--grey50);
+  border-bottom: 0;
+  backdrop-filter: none;
+  color: var(--grey800);
+}
+
+.detailTabs {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--grey100);
+}
+
+/* 사진 */
+.clip,
+.workImg {
+  background: var(--grey100);
+}
+
+.workGlass .workImg {
+  border-radius: calc(var(--radius) - 8px);
+}
+
+.work:hover .workImg img {
+  transform: scale(1.03);
+}
+
+/* 태그 · 배지 */
+.tag {
+  gap: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--grey100);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--grey700);
+}
+
+.tag::before {
+  display: none;
+}
+
+.page .glass .tag {
+  background: #fff;
+}
+
+.badge {
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+/* 카드 안 글자 */
+.workTitle {
+  margin-top: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.workSummary {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--grey600);
+}
+
+.workDl {
+  font-size: 14px;
+  color: var(--grey600);
+}
+
+.sameSofa strong {
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.sameSofa span {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  color: var(--grey600);
+}
+
+/* 번호 목록 */
+.rows,
+.rowsCard .rows {
+  border-top: 0;
+}
+
+.row {
+  border-bottom: 1px solid var(--grey100);
+}
+
+.row::before {
+  display: none;
+}
+
+.rowNum {
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--blue);
+}
+
+.rowTitle {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.rowTitle a:hover {
+  color: var(--blue);
+}
+
+.rowDesc,
+.rowsCompact .rowDesc {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--grey600);
+}
+
+@media (min-width: 768px) {
+  .rowTitle {
+    font-size: 19px;
+  }
+
+  .rowDesc,
+  .rowsCompact .rowDesc {
+    font-size: 16px;
+  }
+}
+
+/* 체크 박스 */
+.checkBox h3 {
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.checkBox ul {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--grey700);
+}
+
+/* 자주 묻는 질문 */
+.faqItem {
+  border-bottom: 1px solid var(--grey200);
+}
+
+.faqQ {
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.faqQ b {
+  font-family: var(--sans);
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--blue);
+}
+
+.faqA p {
+  font-size: 15px;
+  line-height: 1.7;
+  letter-spacing: -0.01em;
+  color: var(--grey700);
+}
+
+@media (min-width: 768px) {
+  .faqQ {
+    font-size: 17px;
+  }
+
+  .faqA p {
+    font-size: 16px;
+  }
+}
+
+.moreDetails > summary {
+  font-weight: 700;
+}
+
+/* 사진 상담 카드: 연한 파랑으로 한 번 더 눈에 띄게 */
+.page .ctaCard {
+  background: var(--blue-soft);
+}
+
+.ctaTitle {
+  font-size: clamp(19px, 2vw, 24px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.ctaSub {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--grey700);
+}
+
+.bubble {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  font-size: 15px;
+}
+
+/* 벤 다이어그램 글자 */
+.venn text {
+  font-family: var(--sans);
+  letter-spacing: -0.01em;
+}
+
+.venn text.en,
+.venn text.coreText {
+  font-family: var(--sans);
+  letter-spacing: 0.04em;
+}
+
+/* 큰 사진 띠 제목 */
+.bandTitle {
+  font-family: var(--sans);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* ── 마지막 상담 밴드: 진한 남색 + 흰 글자 ── */
+.contact {
+  background: var(--grey900);
+  color: #fff;
+}
+
+.contactBig {
+  margin-bottom: 20px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.contactBig .roll {
+  height: 1.25em;
+  line-height: 1.25;
+}
+
+.contactTitle {
+  margin-bottom: 12px;
+  font-family: var(--sans);
+  font-size: clamp(26px, 3.2vw, 40px);
+  font-weight: 800;
+  line-height: 1.38;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+
+.contactSub {
+  margin-bottom: 28px;
+  font-size: 16px;
+  line-height: 1.7;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.chips span {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* 사진 콜라주: 뒤 영문 끄고, 그림자 없이 */
+.collageGhost {
+  display: none;
+}
+
+.collageItem {
+  border-radius: 16px;
+  background: var(--grey100);
+  box-shadow: none;
+}
+
+/* 넓은 화면: 전후 비교가 있는 히어로는 글 왼쪽 · 사진 오른쪽 (첫 화면에 버튼까지) */
+@media (min-width: 1024px) {
+  .heroInner:has(> .heroBa) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 500px);
+    grid-template-rows: repeat(5, auto) 1fr;
+    column-gap: 64px;
+    align-items: start;
+  }
+
+  .heroInner:has(> .heroBa) > * {
+    grid-column: 1;
+  }
+
+  .heroInner:has(> .heroBa) > .heroBa {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    margin-top: 0;
+    max-width: none;
+  }
+
+  .heroInner:has(> .heroBa) .heroTitle {
+    font-size: clamp(36px, 3.3vw, 50px);
+  }
+}
