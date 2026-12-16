@@ -37,31 +37,11 @@ const PHONE_NUMBER = "1688-2957";
 // 무료 전자책 (2026-12-16): 대표 편지 밑에서 바로 내려받기
 const EBOOK_URL = "/ebooks/restory-upper-cabinet-sagging-guide.pdf";
 const EBOOK_FILE_NAME = "싱크대 상부장 처짐 원인, 그리고 해결책 - 리스토리 스튜디오.pdf";
-const EBOOK_TOC = [
-  "상부장이 벽에 붙어 있는 구조, 시공목",
-  "상부장이 처지는 다섯 가지 원인",
-  "우리 집 상부장 자가 점검",
-  "나사만 다시 박으면 안 되는 이유",
-  "상부장을 다시 다는 순서",
-];
 // 사진 상담은 자체 접수 양식으로 (상부장 처짐 수리 항목이 미리 선택된 상태로 열림)
 // 사진 상담은 카카오톡 채널 채팅으로 (챗봇 리사가 품목·사진·지역을 받아 접수함에 올림)
 const REQUEST_URL = buildTrackedContactPath("kakao", "upper_landing");
 const SITE_URL = "https://www.restorystudio.co.kr";
 type SangbujangCase = (typeof cases)[number];
-
-const CASE_COMPARISONS: Record<string, { before: string; after: string; summary: string }> = {
-  "case-128": {
-    before: "왼쪽 장이 처지고 상단이 벌어진 상태",
-    after: "보강·재설치 후 장 높이와 문짝 라인을 맞춘 상태",
-    summary: "뒤쪽 시공목의 상태를 확인하고, 문제 부위를 보강해 다시 설치했습니다.",
-  },
-  "case-125": {
-    before: "오른쪽 끝 상부장과 천장 사이에 생긴 틈",
-    after: "재고정 후 벌어진 상단과 문짝 라인을 맞춘 상태",
-    summary: "기존 장을 다시 사용할 수 있는지 확인한 뒤 고정 상태와 상단 라인을 정리했습니다.",
-  },
-};
 
 const SCOPE_ITEMS = [
   {
@@ -324,13 +304,20 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
               data-cta="upper_ebook_cover"
               aria-label="전자책 표지 눌러서 내려받기"
             >
-              <Image
-                src="/images/premium/ebook/upper-ebook-cover.jpg"
-                alt="전자책 표지: 싱크대 상부장 처짐 원인, 그리고 해결책 · 리스토리 스튜디오 대표 고관호"
-                width={634}
-                height={900}
-                sizes="(min-width: 900px) 260px, 44vw"
-              />
+              {/* 입체 책: 앞표지 + 오른쪽 종이 단면 + 뒤표지(그림자) */}
+              <span className={s.ebookBook}>
+                <span className={s.ebookBack} aria-hidden="true" />
+                <span className={s.ebookPages} aria-hidden="true" />
+                <span className={s.ebookFront}>
+                  <Image
+                    src="/images/premium/ebook/upper-ebook-cover.jpg"
+                    alt="전자책 표지: 싱크대 상부장 처짐 원인, 그리고 해결책 · 리스토리 스튜디오 대표 고관호"
+                    width={634}
+                    height={900}
+                    sizes="(min-width: 900px) 260px, 44vw"
+                  />
+                </span>
+              </span>
             </a>
             <div className={s.ebookBody}>
               <p className={s.ebookEyebrow}>무료 전자책 · PDF 17쪽</p>
@@ -339,11 +326,7 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
                 <br />
                 <span className={s.mark}>그리고 해결책</span>
               </h2>
-              <ul className={s.ebookToc}>
-                {EBOOK_TOC.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
+              <p className={s.ebookLead}>훑어보시면, 왜 우리 집 상부장이 그 모양인지 이해하시게 될 겁니다!</p>
               <a href={EBOOK_URL} download={EBOOK_FILE_NAME} className={s.ebookBtn} data-cta="upper_ebook_download">
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                   <path
@@ -394,77 +377,51 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
               <TitleCard kicker="수리 전후" title="Before / After" />
               <div className={s.glass}>
                 <RiseLines className={s.title} lines={["다시 제자리를 찾은 상부장"]} />
-                <p className={s.body}>
-                  {region
-                    ? regionalCases.length > 0
-                      ? `${region} 지역에 공개된 실제 시공 사례 ${regionalCases.length}건 중 최근 작업을 먼저 보여드립니다. 다른 지역의 참고 사례는 별도로 표시했습니다.`
-                      : `${region} 지역에 공개된 사례가 아직 없어, 다른 지역의 실제 수리 사례를 참고로 보여드립니다.`
-                    : "처짐 위치와 원인은 현장마다 다릅니다. 실제 작업 전후 사진과 확인한 내용을 함께 살펴보세요."}
-                </p>
+                {/* 2026-12-16: 전후 사례는 사진 + 제목만. 지역 페이지에서만 지역 안내 한 줄 */}
+                {region && (
+                  <p className={s.body}>
+                    {regionalCases.length > 0
+                      ? `${region} 지역에 공개된 실제 시공 사례 ${regionalCases.length}건 중 최근 작업을 먼저 보여드립니다.`
+                      : `${region} 지역에 공개된 사례가 아직 없어, 다른 지역의 실제 수리 사례를 참고로 보여드립니다.`}
+                  </p>
+                )}
               </div>
             </div>
 
             <div className={s.caseList}>
-              {featuredCases.map((item, index) => {
-                const cmp = CASE_COMPARISONS[item.id];
-                return (
-                  <InView key={item.id} threshold={0.15}>
-                    <article className={`${s.glass} ${s.workGlass} ${s.fade}`}>
-                      <Link href={`/cases/${item.id}`} className={s.work}>
-                        <div className={s.pairImg}>
-                          {[
-                            { label: "수리 전", src: item.beforeImg, caption: cmp?.before },
-                            { label: "수리 후", src: item.afterImg, caption: cmp?.after },
-                          ].map((photo) => (
-                            <figure key={photo.label}>
-                              <div className={`${s.workImg} ${index === 0 ? s.workImgWide : ""}`}>
-                                <Image
-                                  src={photo.src}
-                                  alt={`${item.title} ${photo.label}`}
-                                  fill
-                                  className="object-cover"
-                                  style={index === 0 && item.id === "case-128" ? { transform: "scale(1.25)", transformOrigin: "45% 40%" } : undefined}
-                                  sizes="(min-width: 768px) 480px, 50vw"
-                                />
-                                <span className={s.pairTag} data-after={photo.label === "수리 후" || undefined}>
-                                  {photo.label}
-                                </span>
-                              </div>
-                              {index === 0 && photo.caption && <figcaption className={s.pairCaption}>{photo.caption}</figcaption>}
-                            </figure>
-                          ))}
-                        </div>
-                        <div className={s.workMeta}>
-                          {index === 0 && (
-                            <p className={s.note}>
-                              같은 현장의 실제 전후 사진입니다. 촬영 위치·각도는 서로 다릅니다.
-                              {item.id === "case-128" && " 왼쪽 장이 잘 보이도록 확대했습니다."}
-                            </p>
-                          )}
-                          <span className={s.tag}>
-                            {item.region} · {item.date.replaceAll("-", ".")}
-                            {region && !item.region.includes(region) && " · 다른 지역 참고 사례"}
-                          </span>
-                          <h3 className={s.workTitle}>{item.title}</h3>
-                          <p className={s.workSummary} data-full>
-                            {cmp?.summary ?? item.summary}
-                          </p>
-                          <span className={`${s.arrowLink} ${s.workMore}`}>
-                            원인과 수리 과정 보기
-                            <Arrow />
-                          </span>
-                        </div>
-                      </Link>
-                      {item.review && (
-                        <blockquote className={s.reviewQuote}>
-                          <p className={s.note}>이 사례에 등록된 고객 후기 · {item.review.author}</p>
-                          <p>“{item.review.content}”</p>
-                        </blockquote>
-                      )}
-                    </article>
-                  </InView>
-                );
-              })}
+              {featuredCases.map((item, index) => (
+                <InView key={item.id} threshold={0.15}>
+                  <article className={`${s.glass} ${s.workGlass} ${s.fade}`}>
+                    <Link href={`/cases/${item.id}`} className={s.work}>
+                      <div className={s.pairImg}>
+                        {[
+                          { label: "수리 전", src: item.beforeImg },
+                          { label: "수리 후", src: item.afterImg },
+                        ].map((photo) => (
+                          <figure key={photo.label}>
+                            <div className={`${s.workImg} ${index === 0 ? s.workImgWide : ""}`}>
+                              <Image
+                                src={photo.src}
+                                alt={`${item.title} ${photo.label}`}
+                                fill
+                                className="object-cover"
+                                style={index === 0 && item.id === "case-128" ? { transform: "scale(1.25)", transformOrigin: "45% 40%" } : undefined}
+                                sizes="(min-width: 768px) 480px, 50vw"
+                              />
+                              <span className={s.pairTag} data-after={photo.label === "수리 후" || undefined}>
+                                {photo.label}
+                              </span>
+                            </div>
+                          </figure>
+                        ))}
+                      </div>
+                      <div className={s.workMeta}>
+                        <h3 className={s.workTitle}>{item.title}</h3>
+                      </div>
+                    </Link>
+                  </article>
+                </InView>
+              ))}
             </div>
             <div className={s.afterCard}>
               <Link href={`/cases?cat=${encodeURIComponent("상부장 처짐")}`} className={s.arrowLink}>

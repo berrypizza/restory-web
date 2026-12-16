@@ -4964,25 +4964,87 @@ button:hover .rollChar {
 }
 
 .ebookCover {
+  --book-t: 14px; /* 책 두께 (오른쪽 종이 단면 폭) */
   display: block;
-  width: 50%;
-  max-width: 240px;
-  margin: 0 auto;
-  border-radius: 10px;
-  overflow: hidden;
-  box-shadow: 0 12px 28px rgba(25, 31, 40, 0.22);
-  transform: rotate(-2deg);
-  transition: transform 0.25s ease;
+  width: 46%;
+  max-width: 230px;
+  margin: 8px auto 4px;
+  padding-right: var(--book-t);
+  text-decoration: none;
 }
 
-.ebookCover img {
+/* 책 한 권을 통째로 살짝 돌림 (Safari에서도 똑같이 보이도록 3D 면을 따로 세우지 않음) */
+.ebookBook {
+  position: relative;
+  display: block;
+  transform: perspective(1200px) rotateY(-18deg);
+  transform-origin: 40% 50%;
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.ebookCover:hover .ebookBook,
+.ebookCover:focus-visible .ebookBook {
+  transform: perspective(1200px) rotateY(-8deg) translateY(-4px);
+}
+
+/* 뒤표지: 오른쪽·위아래로 살짝 보이는 하드커버 + 바닥 그림자 */
+.ebookBack {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  right: calc(var(--book-t) * -1);
+  border-radius: 2px 6px 6px 2px;
+  background: #131a24;
+  box-shadow:
+    -12px 20px 32px rgba(25, 31, 40, 0.28),
+    -3px 6px 10px rgba(25, 31, 40, 0.16);
+}
+
+/* 오른쪽 종이 단면 (페이지 결), 안쪽으로 갈수록 좁아지게 */
+.ebookPages {
+  position: absolute;
+  z-index: 1;
+  top: 1.2%;
+  bottom: 1.2%;
+  right: calc(var(--book-t) * -1 + 2px);
+  width: calc(var(--book-t) - 1px);
+  clip-path: polygon(0 0, 100% 1.4%, 100% 98.6%, 0 100%);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0) 75%, rgba(0, 0, 0, 0.12)),
+    repeating-linear-gradient(90deg, #fbfaf6 0 1.6px, #d6d3ca 1.6px 2.2px);
+}
+
+/* 앞표지: 왼쪽 제본 주름 + 은은한 광택 */
+.ebookFront {
+  position: relative;
+  z-index: 2;
+  display: block;
+  border-radius: 2px 5px 5px 2px;
+  overflow: hidden;
+}
+
+.ebookFront img {
   display: block;
   width: 100%;
   height: auto;
 }
 
-.ebookCover:hover {
-  transform: rotate(0deg) translateY(-4px);
+.ebookFront::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.42) 0%,
+      rgba(255, 255, 255, 0.16) 1.6%,
+      rgba(0, 0, 0, 0.22) 3.2%,
+      rgba(255, 255, 255, 0.08) 5%,
+      rgba(0, 0, 0, 0) 8%
+    ),
+    linear-gradient(115deg, rgba(255, 255, 255, 0) 45%, rgba(255, 255, 255, 0.12) 55%, rgba(255, 255, 255, 0) 70%);
 }
 
 .ebookEyebrow {
@@ -5002,29 +5064,12 @@ button:hover .rollChar {
   word-break: keep-all;
 }
 
-.ebookToc {
-  margin: 18px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ebookToc li {
-  position: relative;
-  padding: 7px 0 7px 26px;
-  font-size: 16px;
-  line-height: 1.5;
+.ebookLead {
+  margin: 16px 0 0;
+  font-size: 17px;
+  line-height: 1.7;
   color: var(--grey800);
-}
-
-.ebookToc li::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 12px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4 7.2l2 2 4-4.4' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+  word-break: keep-all;
 }
 
 .ebookBtn {
@@ -5069,7 +5114,9 @@ button:hover .rollChar {
   }
 
   .ebookCover {
-    width: 100%;
+    --book-t: 18px;
+    width: 86%;
+    max-width: none;
   }
 
   .ebookBtn {
@@ -5084,9 +5131,9 @@ button:hover .rollChar {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ebookCover,
-  .ebookCover:hover {
-    transform: none;
+  .ebookBook,
+  .ebookCover:hover .ebookBook,
+  .ebookCover:focus-visible .ebookBook {
     transition: none;
   }
 }
