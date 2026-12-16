@@ -354,3 +354,15 @@
 .contactLinks a:first-child { background: #fee500; color: #191919; border-radius: 16px; min-height: 52px; font-weight: 700; }
 .search button:hover { background: #1f55d6; }
 .contactLinks a:first-child:hover { background: #fada0a; }
+
+/* 섹션 제목 형광펜 (2026-12-16) */
+.mark {
+  padding: 0 0.06em;
+  margin: 0 -0.06em;
+  background-image: linear-gradient(rgba(49, 130, 246, 0.24), rgba(49, 130, 246, 0.24));
+  background-repeat: no-repeat;
+  background-position: 0 90%;
+  background-size: 100% 0.44em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}

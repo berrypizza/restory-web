@@ -136,7 +136,7 @@ export default async function CaseDetailPage({ params }: Props) {
               <div className={s.consultMascot}>
                 <Image src="/images/premium/mascot-phone.png" alt="가구 사진이 담긴 휴대폰을 들고 엄지를 든 리스토리 기사 캐릭터" width={880} height={1168} sizes="120px" />
               </div>
-              <h2 id="consult-title">우리 집도 수리할 수 있을까요?</h2>
+              <h2 id="consult-title"><span className={s.mark}>우리 집도 수리할 수 있을까요?</span></h2>
               <p>가구 전체와 손상 부위 사진을 보내주시면 수리 방법을 안내해 드려요.</p>
               <div className={s.contactLinks} data-service-section="inline_contact">
                 <a href={requestHref} data-cta="case_detail_request_aside"><KakaoIcon size={18} />{KAKAO_CTA_LABEL}</a>

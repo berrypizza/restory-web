@@ -359,7 +359,7 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
           {featuredRegionalDoorCases.length > 0 && (
             <section data-service-section="cases" id="sink-door-cases" className={s.section}>
               <div className={s.wrap}>
-                <h2 className={`${s.kicker} ${s.kickerLg}`}>{region ? `${region} 싱크대 문짝 교체 실제 사례` : "실제 시공 사례"}</h2>
+                <h2 className={`${s.kicker} ${s.kickerLg}`}><span className={s.mark}>{region ? `${region} 싱크대 문짝 교체 실제 사례` : "실제 시공 사례"}</span></h2>
 
                 {/* 글 없이 사진만: 서울 성동구 · 인천 청라 전후를 막대로 비교 (구도 맞춘 사진) */}
                 <div className={`${s.works} ${s.baPair}`}>
@@ -402,7 +402,7 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
           <section data-service-section="budget" id="sink-door-budget" className={s.section}>
             <div className={`${s.wrap} ${s.split}`}>
               <div className={s.stickyCol}>
-                <h2 className={`${s.kicker} ${s.kickerLg}`}>리스토리만의 강점 !</h2>
+                <h2 className={`${s.kicker} ${s.kickerLg}`}><span className={s.mark}>리스토리만의 강점 !</span></h2>
                 <Mascot
                   src="/images/door/mascot-diagnose.png"
                   alt="처진 싱크대 문짝의 경첩을 살펴보는 리스토리 기사 캐릭터"
@@ -532,7 +532,7 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
           {/* 4. 일정 */}
           <section data-service-section="timeline" id="sink-door-timeline" className={s.section}>
             <div className={s.wrap}>
-              <h2 className={`${s.kicker} ${s.kickerLg}`}>제작 기간과 설치 시간</h2>
+              <h2 className={`${s.kicker} ${s.kickerLg}`}><span className={s.mark}>제작 기간과 설치 시간</span></h2>
               {/* 실측부터 설치까지 공정 사진 (접지 않고 바로 보여줌) */}
               <div className={`${s.glass} ${s.afterCard}`}>
                 <div className={s.photoSteps}>
@@ -737,7 +737,7 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
                 <h2 className={s.title}>
                   비포·애프터
                   <br />
-                  리얼 후기
+                  <span className={s.mark}>리얼 후기</span>
                 </h2>
                 <p className={s.body}>문짝 교체 전후가 어떻게 달라졌는지 실제 사례 사진으로 확인해보세요.</p>
                 <div className={s.ratingRow}>

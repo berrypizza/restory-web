@@ -255,7 +255,7 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
       {/* 히어로 바로 아래: 실제 상부장 추락 현장 영상 (페이지에 바로 재생) */}
       <section data-service-section="video" id="upper-video" className={`${s.section} ${s.videoLead}`}>
         <div className={s.wrap}>
-          <h2 className={`${s.kicker} ${s.kickerLg}`}>싱크대 상부장 추락 현장</h2>
+          <h2 className={`${s.kicker} ${s.kickerLg}`}><span className={s.mark}>싱크대 상부장 추락 현장</span></h2>
           <div className={`${s.glass} ${s.videoCard}`}>
             <YouTubeEmbed videoId="tDAtB2ClG08" title="싱크대 상부장 추락 현장 영상" />
           </div>

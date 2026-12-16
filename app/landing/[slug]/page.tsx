@@ -45,11 +45,11 @@ export default async function LandingPage({ params }: { params: Promise<{ slug: 
       <Link className={s.lightButton} href={target.href}>수리 방법 자세히 보기</Link>
     </PublicIntro>
     <div className={s.section}><div className={s.wrap}><div className={s.columns}>
-      <section data-service-section="budget"><h2 className={s.subHeading}>견적은 어떻게 정하나요?</h2>
+      <section data-service-section="budget"><h2 className={s.subHeading}><span className={s.titleMark}>견적은 어떻게 정하나요?</span></h2>
         <p className={s.lead}>{guide.cost}</p>
         <Link className={s.textLink} href={`/cases/${item.id}`}>{item.region} 작업 사례 보기</Link>
       </section>
-      <section data-service-section="photo_guide"><h2 className={s.subHeading}>어떤 사진이 필요한가요?</h2><p className={s.lead}>{guide.photos}</p></section>
+      <section data-service-section="photo_guide"><h2 className={s.subHeading}><span className={s.titleMark}>어떤 사진이 필요한가요?</span></h2><p className={s.lead}>{guide.photos}</p></section>
     </div></div></div>
   </main>;
 }

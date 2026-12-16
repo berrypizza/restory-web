@@ -215,7 +215,7 @@ export default function MainPage() {
               <TitleCard kicker="수리 가이드" title="Guide" as="p" />
             </div>
             <div className={`${p.glass} ${p.rowsCard}`}>
-              <h2 className={p.title}>수리 전 알아두면 좋은 것</h2>
+              <h2 className={p.title}><span className={p.mark}>수리 전 알아두면 좋은 것</span></h2>
               <InView className={`${p.rows} ${p.rowsCompact}`} as="ol" threshold={0.1}>
                 {guideIds.map((id, i) => {
                   const tip = tips.find((item) => item.id === id);
@@ -274,7 +274,7 @@ export default function MainPage() {
             <div className={p.split}>
               <TitleCard kicker="영상으로 보는 수리 과정" title="Movie" as="p" />
               <div className={p.glass}>
-                <h2 className={p.title}>영상으로 보는 수리 과정</h2>
+                <h2 className={p.title}><span className={p.mark}>영상으로 보는 수리 과정</span></h2>
                 <a href="https://www.youtube.com/@surirang-911" className={p.arrowLink}>
                   채널 보기
                   <Arrow />
@@ -301,7 +301,7 @@ export default function MainPage() {
               <TitleCard kicker="이벤트" title="Events" as="p" />
             </div>
             <div className={`${p.glass} ${p.rowsCard}`}>
-              <h2 className={p.title}>이벤트</h2>
+              <h2 className={p.title}><span className={p.mark}>이벤트</span></h2>
               {liveEvents.length > 0 ? (
                 <ol className={`${p.rows} ${p.rowsCompact}`}>
                   {liveEvents.map((item, i) => (

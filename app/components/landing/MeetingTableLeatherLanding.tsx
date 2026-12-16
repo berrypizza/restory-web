@@ -286,7 +286,9 @@ export default function MeetingTableLeatherLanding({ keyword }: Props) {
                 <TitleCard as="p" kicker={`${region} 지역`} title="Area" />
                 <div className={s.glass}>
                   <h2 className={s.title}>
-                    {region} {tableWord} {materialWord} 교체
+                    <span className={s.mark}>
+                      {region} {tableWord} {materialWord} 교체
+                    </span>
                   </h2>
                   <p className={s.body}>
                     {region} 지역 회의실·중역 테이블 상판 가죽 교체는 리스토리가 방문 작업으로 해결합니다. 새 테이블 구매보다 부담을 낮추고, 회의 일정과 업무 시간에 맞춰 작업 시간을 조율합니다. 사진 3장만 보내주시면 {region} 방문 가능 여부와 교체 범위를 바로 안내해드립니다.

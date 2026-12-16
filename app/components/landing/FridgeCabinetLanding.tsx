@@ -768,7 +768,7 @@ export default function FridgeCabinetLanding({ keyword, canonicalUrl }: Props) {
                 <h2 className={s.title}>
                   비포·애프터
                   <br />
-                  리얼 후기
+                  <span className={s.mark}>리얼 후기</span>
                 </h2>
                 <p className={s.body}>냉장고장·주방 리폼 전후가 어떻게 달라졌는지 실제 사례 사진으로 확인해보세요.</p>
                 <div className={s.ratingRow}>

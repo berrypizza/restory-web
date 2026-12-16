@@ -4583,3 +4583,33 @@ button:hover .rollChar {
     animation: none !important;
   }
 }
+
+/* 섹션 제목 형광펜 (2026-12-16): 섹션 제목의 마지막 줄 — 화면에 들어오면 그어짐.
+   RiseLines가 아닌 제목은 .mark 로 감싼 글자에 그음 */
+.title .riseMask:last-child .riseText,
+.mark {
+  padding: 0 0.06em;
+  margin: 0 -0.06em;
+  background-image: linear-gradient(var(--hl), var(--hl));
+  background-repeat: no-repeat;
+  background-position: 0 90%;
+  background-size: 100% 0.44em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+[data-inview] .title .riseMask:last-child .riseText {
+  background-size: 0% 0.44em;
+  transition: background-size 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.45s;
+}
+
+[data-inview="true"] .title .riseMask:last-child .riseText {
+  background-size: 100% 0.44em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-inview] .title .riseMask:last-child .riseText {
+    background-size: 100% 0.44em;
+    transition: none;
+  }
+}

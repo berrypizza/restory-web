@@ -18,7 +18,7 @@ export function BusinessLinePage({ line }: { line: BusinessLineConfig }) {
     </PublicIntro>
     <section id="work-types" data-service-section="services" className={s.section}>
       <div className={s.wrap}>
-        <div className={s.sectionHead}><h2>어떤 작업이 필요한가요?</h2></div>
+        <div className={s.sectionHead}><h2><span className={s.titleMark}>어떤 작업이 필요한가요?</span></h2></div>
         <div className={s.serviceGrid}>{line.services.map(service =>
           <Link key={service.slug} href={serviceHref(line.id, service.slug)} className={s.serviceCard}>
             <h3>{service.shortTitle}</h3><p>{service.description}</p>
@@ -40,8 +40,8 @@ export function ServiceLandingPage({ service }: { service: ServicePageConfig }) 
       <a className={s.textLink} href={buildTrackedContactPath("phone",service.slug)}>전화 문의</a>
     </PublicIntro>
     <div className={s.section}><div className={s.wrap}><div className={s.columns}>
-      <section data-service-section="problems"><h2 className={s.subHeading}>이런 증상이 있나요?</h2><ul className={s.points}>{service.painPoints.map(point => <li key={point}>{point}</li>)}</ul></section>
-      <section data-service-section="process"><h2 className={s.subHeading}>작업은 이렇게 진행해요</h2><ol className={s.points}>{service.process.map(step => <li key={step}>{step}</li>)}</ol>
+      <section data-service-section="problems"><h2 className={s.subHeading}><span className={s.titleMark}>이런 증상이 있나요?</span></h2><ul className={s.points}>{service.painPoints.map(point => <li key={point}>{point}</li>)}</ul></section>
+      <section data-service-section="process"><h2 className={s.subHeading}><span className={s.titleMark}>작업은 이렇게 진행해요</span></h2><ol className={s.points}>{service.process.map(step => <li key={step}>{step}</li>)}</ol>
         {line && <Link className={s.textLink} href={fieldCases(line.id)}>같은 분야 작업 사례 보기</Link>}
       </section>
     </div></div></div>

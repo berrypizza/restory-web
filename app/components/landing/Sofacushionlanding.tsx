@@ -358,7 +358,9 @@ export default function SofaCushionLanding({ keyword }: Props) {
                 <TitleCard as="p" kicker={`${region} 지역`} title="Area" />
                 <div className={s.glass}>
                   <h2 className={s.title}>
-                    {region} {sofaWord} {symptom} 복원 수리
+                    <span className={s.mark}>
+                      {region} {sofaWord} {symptom} 복원 수리
+                    </span>
                   </h2>
                   <p className={s.body}>
                     {region} 지역 {sofaWord} {symptom} 증상은 내부 쿠션과 지지 구조의
