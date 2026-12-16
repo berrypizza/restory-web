@@ -4,7 +4,7 @@
    프리미엄 랜딩 공용 블록 — 소파·싱크대 문짝 등 서비스 랜딩이 함께 씀
    (.claude/skills/restory-premium-landing 참고)
 ───────────────────────────────────────── */
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { InView } from "./Motion";
 import s from "./premium.module.css";
@@ -402,17 +402,201 @@ export function BeforeAfterSlider({
 /* ─────────────────────────────────────────
    YouTubeEmbed — 페이지에 바로 박힌 유튜브 플레이어 (화면 가까이 와야 불러옴)
 ───────────────────────────────────────── */
+/* 페이지에 바로 박힌 유튜브 영상.
+   2026-12-16: 스크롤해서 화면에 반 이상 들어오면 소리 끈 채 자동 재생, 화면 밖으로 나가면 일시정지.
+   유튜브 공식 iframe API로 플레이어를 직접 만들어야 재생 신호가 확실히 오므로
+   (이미 뜬 iframe에 나중에 붙이면 준비 신호가 안 옴), 영상이 화면 가까이 오면
+   API를 불러와 상자 안에 플레이어를 만든다.
+   (움직임 줄이기 설정이거나 API가 늦으면 그냥 영상만 보여 줌. 소리는 영상의 스피커 버튼으로 켬) */
+type YTPlayer = { playVideo(): void; pauseVideo(): void; destroy(): void };
+type YTNamespace = {
+  Player: new (
+    el: HTMLElement,
+    opts: {
+      host?: string;
+      videoId?: string;
+      width?: string;
+      height?: string;
+      playerVars?: Record<string, string | number>;
+      events: { onReady: () => void };
+    },
+  ) => YTPlayer;
+};
+type YTWindow = Window & { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void };
+let youTubeApi: Promise<YTNamespace> | null = null;
+function loadYouTubeApi(): Promise<YTNamespace> {
+  if (youTubeApi) return youTubeApi;
+  youTubeApi = new Promise((resolve) => {
+    const w = window as YTWindow;
+    if (w.YT?.Player) return resolve(w.YT);
+    const prev = w.onYouTubeIframeAPIReady;
+    w.onYouTubeIframeAPIReady = () => {
+      prev?.();
+      if (w.YT) resolve(w.YT);
+    };
+    const tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    tag.async = true;
+    document.head.appendChild(tag);
+  });
+  return youTubeApi;
+}
+
+const YT_HOST = "https://www.youtube-nocookie.com";
+
 export function YouTubeEmbed({ videoId, title }: { videoId: string; title: string }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  // "idle": 아직 멀리 있음 → "plain": 자동 재생 없이 영상만 → "api": 자동 재생용으로 붙임
+  const [mode, setMode] = useState<"idle" | "plain" | "api">("idle");
+  const [yt, setYt] = useState<YTNamespace | null>(null);
+
+  // 1) 영상이 화면 가까이 오면 준비 시작
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    let cancelled = false;
+    let fallback = 0;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        io.disconnect();
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          setMode("plain");
+          return;
+        }
+        // API가 4초 안에 안 오면 자동 재생은 포기하고 영상만 보여 줌
+        fallback = window.setTimeout(() => !cancelled && setMode((m) => (m === "idle" ? "plain" : m)), 4000);
+        loadYouTubeApi().then((api) => {
+          if (cancelled) return;
+          window.clearTimeout(fallback);
+          setYt(api);
+          setMode((m) => (m === "idle" ? "api" : m));
+        });
+      },
+      { rootMargin: "600px 0px" },
+    );
+    io.observe(box);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(fallback);
+      io.disconnect();
+    };
+  }, []);
+
+  // 2) 상자 안에 유튜브 플레이어를 만들고, 화면에 반 이상 보이면 재생 · 벗어나면 일시정지.
+  //    플레이어 자리는 React가 그리지 않는 div라서 API가 iframe으로 바꿔 끼워도 안전
+  useEffect(() => {
+    const box = boxRef.current;
+    if (mode !== "api" || !yt || !box) return;
+    const holder = document.createElement("div");
+    box.appendChild(holder);
+    let ready = false;
+    let visible = false;
+    let started = false;
+    const fit = () => {
+      const frame = box.querySelector("iframe");
+      if (!frame) return;
+      frame.title = title;
+      frame.className = "absolute inset-0 h-full w-full";
+    };
+    const sync = () => {
+      if (!ready) return;
+      if (visible) {
+        player.playVideo();
+        started = true;
+      } else if (started) {
+        player.pauseVideo();
+      }
+    };
+    const player = new yt.Player(holder, {
+      host: YT_HOST,
+      videoId,
+      width: "100%",
+      height: "100%",
+      playerVars: { rel: 0, playsinline: 1, mute: 1, origin: window.location.origin },
+      events: {
+        onReady: () => {
+          ready = true;
+          fit();
+          sync();
+        },
+      },
+    });
+    fit();
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const next = entry.isIntersecting && entry.intersectionRatio >= 0.5;
+        if (next === visible) return;
+        visible = next;
+        sync();
+      },
+      { threshold: [0, 0.5] },
+    );
+    io.observe(box);
+    return () => {
+      io.disconnect();
+      try {
+        player.destroy();
+      } catch {
+        /* 이미 사라진 플레이어 */
+      }
+      box.replaceChildren();
+    };
+  }, [mode, yt, videoId, title]);
+
   return (
-    <div className={`${s.video} ${s.videoEmbed}`}>
-      <iframe
-        className="absolute inset-0 h-full w-full"
-        src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0&playsinline=1`}
-        title={title}
-        loading="lazy"
-        allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        allowFullScreen
-      />
+    <div ref={boxRef} className={`${s.video} ${s.videoEmbed}`}>
+      {mode === "plain" && (
+        <iframe
+          className="absolute inset-0 h-full w-full"
+          src={`${YT_HOST}/embed/${videoId}?rel=0&playsinline=1`}
+          title={title}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+        />
+      )}
     </div>
+  );
+}
+
+/* 대표 카드 (2026-12-16): 어두운 카드 + 사진 뒤 리스토리 스튜디오 로고 + 아래 직함·이름.
+   부스터 사이트 대표 카드와 같은 구성, 색만 리스토리 파랑 */
+export function FounderCard({
+  role,
+  name,
+  src,
+  width,
+  height,
+}: {
+  role: string;
+  name: string;
+  src: string;
+  width: number;
+  height: number;
+}) {
+  return (
+    <figure className={s.founderCard}>
+      <div className={s.founderLogo} aria-hidden="true">
+        <span className={s.founderLogoRow}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className={s.founderMark} src="/images/premium/founder/restory-mark.png" alt="" width={290} height={300} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className={s.founderWord} src="/images/premium/founder/restory-word.png" alt="" width={625} height={300} />
+        </span>
+        <span className={s.founderStudio}>STUDIO</span>
+      </div>
+      <Image
+        className={s.founderPhoto}
+        src={src}
+        alt={`${role} ${name} 사진`}
+        width={width}
+        height={height}
+        sizes="(min-width: 900px) 410px, 46vw"
+      />
+      <figcaption className={s.founderCaption}>
+        <span className={s.founderRole}>{role}</span>
+        <strong className={s.founderName}>{name}</strong>
+      </figcaption>
+    </figure>
   );
 }

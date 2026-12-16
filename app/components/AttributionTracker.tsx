@@ -81,6 +81,11 @@ export default function AttributionTracker() {
         track("contact_click", eventData("phone", cta));
       }
 
+      // 무료 전자책 내려받기 (2026-12-16, 상부장 처짐 페이지)
+      if (href.startsWith("/ebooks/")) {
+        track("ebook_download", eventData("ebook", cta));
+      }
+
       // 자체 사진 접수 양식으로 가는 클릭도 상담 시작으로 집계
       if (link && link.origin === window.location.origin && /^\/request\/?$/.test(link.pathname)) {
         track("contact_click", eventData("request", cta));

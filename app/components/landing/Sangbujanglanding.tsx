@@ -23,6 +23,7 @@ import {
   RunCrew,
   BeforeAfterSlider,
   YouTubeEmbed,
+  FounderCard,
 } from "./premium/Blocks";
 import { display } from "./premium/fonts";
 import s from "./premium/premium.module.css";
@@ -32,6 +33,16 @@ import s from "./premium/premium.module.css";
 ───────────────────────────────────────── */
 const PHONE = buildTrackedContactPath("phone", "sangbujang");
 const PHONE_NUMBER = "1688-2957";
+// 무료 전자책 (2026-12-16): 대표 편지 밑에서 바로 내려받기
+const EBOOK_URL = "/ebooks/restory-upper-cabinet-sagging-guide.pdf";
+const EBOOK_FILE_NAME = "싱크대 상부장 처짐 원인, 그리고 해결책 - 리스토리 스튜디오.pdf";
+const EBOOK_TOC = [
+  "상부장이 벽에 붙어 있는 구조, 시공목",
+  "상부장이 처지는 다섯 가지 원인",
+  "우리 집 상부장 자가 점검",
+  "나사만 다시 박으면 안 되는 이유",
+  "상부장을 다시 다는 순서",
+];
 // 사진 상담은 자체 접수 양식으로 (상부장 처짐 수리 항목이 미리 선택된 상태로 열림)
 // 사진 상담은 카카오톡 채널 채팅으로 (챗봇 리사가 품목·사진·지역을 받아 접수함에 올림)
 const REQUEST_URL = buildTrackedContactPath("kakao", "upper_landing");
@@ -251,6 +262,105 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
           SCROLL <span />
         </div>
       </Scrub>
+
+      {/* 히어로 바로 아래: 리스토리 스튜디오 대표 · 공동대표 카드 + 대표 편지 (2026-12-16) */}
+      <section data-service-section="founder" className={s.founderSection}>
+        <div className={`${s.wrap} ${s.founderSplit}`}>
+          {/* 대표 · 공동대표 카드 나란히 (2026-12-16) */}
+          <div className={s.founderCards}>
+            <FounderCard
+              role="리스토리 스튜디오 대표"
+              name="고관호"
+              src="/gisal-assets/restory-field-cutout-v2.png"
+              width={1600}
+              height={1589}
+            />
+            <FounderCard
+              role="리스토리 스튜디오 공동대표"
+              name="고현호"
+              src="/gisal-assets/restory-second-cutout-v2.png"
+              width={1060}
+              height={1484}
+            />
+          </div>
+          {/* 대표 편지 (2026-12-16, 사용자 글 그대로 · 맞춤법·띄어쓰기만 손봄) */}
+          <div className={s.founderLetter}>
+            <p className={s.founderGreeting}>안녕하세요 리스토리 대표 고관호입니다.</p>
+            <p>
+              저는 한샘 인테리어 출신입니다.
+              <br />
+              어쩌다 보니 친동생이랑 함께 이 수리 리폼업을 같이 운영하게 되었습니다.
+            </p>
+            <p>싱크대 상부장 처짐 수리를 하게 된 후로부터 많이 화가 나 있었습니다.</p>
+            <p>제가 배운 상부장 설치는 체계화되어 있었고, 매뉴얼대로 시공해야 했습니다.</p>
+            <p>근데 나와서 다른 상부장을 뜯어보니 정말 엉망인 곳이 많았습니다.</p>
+            <p>새로운 인테리어만 하다 수리를 해보니 정말 저의 손길이 필요한 분들이 많았습니다.</p>
+            <p>
+              처음에는 수리가 싫었지만 이제 제가 도와드린다는 게 어떤 건지 배워서 정말 가치 있는 일이다라고 생각하고 일에
+              임하고 있습니다.
+            </p>
+            <p>
+              10번 가면 1~2집은 상부장이 떨어져 있습니다.
+              <br />
+              다치시는 분들도 많이 봤습니다 ㅠㅠ
+            </p>
+            <p className={s.founderPromise}>
+              <span className={s.mark}>아무도 상부장이 떨어져서 다치는 일이 없는 세상이 오도록 열심히 하겠습니다!</span>
+            </p>
+            <p className={s.founderSign}>고관호 드림</p>
+          </div>
+        </div>
+      </section>
+
+      {/* 무료 전자책 (2026-12-16): 대표 편지 밑, 추락 현장 영상 위 */}
+      <section data-service-section="ebook" id="upper-ebook" className={s.ebookSection}>
+        <div className={s.wrap}>
+          <div className={s.ebookCard}>
+            <a
+              href={EBOOK_URL}
+              download={EBOOK_FILE_NAME}
+              className={s.ebookCover}
+              data-cta="upper_ebook_cover"
+              aria-label="전자책 표지 눌러서 내려받기"
+            >
+              <Image
+                src="/images/premium/ebook/upper-ebook-cover.jpg"
+                alt="전자책 표지: 싱크대 상부장 처짐 원인, 그리고 해결책 · 리스토리 스튜디오 대표 고관호"
+                width={634}
+                height={900}
+                sizes="(min-width: 900px) 260px, 44vw"
+              />
+            </a>
+            <div className={s.ebookBody}>
+              <p className={s.ebookEyebrow}>무료 전자책 · PDF 17쪽</p>
+              <h2 className={s.ebookTitle}>
+                싱크대 상부장 처짐 원인,
+                <br />
+                <span className={s.mark}>그리고 해결책</span>
+              </h2>
+              <ul className={s.ebookToc}>
+                {EBOOK_TOC.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              <a href={EBOOK_URL} download={EBOOK_FILE_NAME} className={s.ebookBtn} data-cta="upper_ebook_download">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path
+                    d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                전자책 무료로 받기
+              </a>
+              <p className={s.ebookNote}>PDF 2.3MB · 누르면 바로 내려받아요</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* 히어로 바로 아래: 실제 상부장 추락 현장 영상 (페이지에 바로 재생) */}
       <section data-service-section="video" id="upper-video" className={`${s.section} ${s.videoLead}`}>
