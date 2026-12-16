@@ -446,6 +446,53 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
             </div>
           </section>
 
+          {/* 2-1. 색상 샘플 (2026-12-16: 영상 바로 밑으로 올림) */}
+          <section data-service-section="colors" id="sink-door-colors" className={s.section}>
+            <div className={`${s.wrap} ${s.split}`}>
+              <div className={s.stickyCol}>
+                <TitleCard kicker="색상 샘플" title="Color Samples" />
+              </div>
+              <div className={s.glass}>
+                <header>
+                  <RiseLines className={s.title} lines={["국산 E0 등급"]} />
+                  <p className="mt-1 text-sm text-neutral-600">친환경 소재</p>
+                </header>
+                <div className={s.colorPreview}>
+                  <Image
+                    src={selectedColor.image}
+                    alt={`${selectedColor.name} 싱크대 문짝 색상 적용 미리보기`}
+                    width={1084}
+                    height={1451}
+                    unoptimized
+                    className="h-auto w-full"
+                    sizes="(max-width: 768px) 100vw, 640px"
+                  />
+                </div>
+                <div className={s.swatches}>
+                  {COLOR_SAMPLE_PREVIEWS.map((sample) => (
+                    <button
+                      key={sample.name}
+                      type="button"
+                      onClick={() => setSelectedColorName(sample.name)}
+                      aria-pressed={selectedColorName === sample.name}
+                      className={s.swatch}>
+                      <span
+                        className={s.swatchChip}
+                        style={{
+                          background: sample.swatchImage ? `${sample.color} url(${sample.swatchImage}) center / cover` : sample.color,
+                        }}
+                      />
+                      <span>{sample.name}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className={s.note}>
+                  사진과 화면 색상은 실제 샘플과 다를 수 있어 출장 방문 시 실물을 보고 선택하실 수 있습니다. 색상은 방문 실측 때 실물로 확인합니다. 먼저 사진 2장과 지역·교체 범위를 보내 예상 견적을 확인하세요.
+                </p>
+              </div>
+            </div>
+          </section>
+
           {/* 거대한 회색 영문 */}
           <Scrub className={`${s.marquee} ${s.marqueeBlue} ${bandSerif.variable}`} aria-hidden="true">
             {/* 줄이 화면 밖에서 밀려 들어오므로 문구를 이어 붙여 폭을 채움 */}
@@ -492,53 +539,6 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
                     />
                   </div>
                 </div>
-            </div>
-          </section>
-
-          {/* 5. 색상 */}
-          <section data-service-section="colors" id="sink-door-colors" className={s.section}>
-            <div className={`${s.wrap} ${s.split}`}>
-              <div className={s.stickyCol}>
-                <TitleCard kicker="색상 샘플" title="Color Samples" />
-              </div>
-              <div className={s.glass}>
-                <header>
-                  <RiseLines className={s.title} lines={["국산 E0 등급"]} />
-                  <p className="mt-1 text-sm text-neutral-600">친환경 소재</p>
-                </header>
-                <div className={s.colorPreview}>
-                  <Image
-                    src={selectedColor.image}
-                    alt={`${selectedColor.name} 싱크대 문짝 색상 적용 미리보기`}
-                    width={1084}
-                    height={1451}
-                    unoptimized
-                    className="h-auto w-full"
-                    sizes="(max-width: 768px) 100vw, 640px"
-                  />
-                </div>
-                <div className={s.swatches}>
-                  {COLOR_SAMPLE_PREVIEWS.map((sample) => (
-                    <button
-                      key={sample.name}
-                      type="button"
-                      onClick={() => setSelectedColorName(sample.name)}
-                      aria-pressed={selectedColorName === sample.name}
-                      className={s.swatch}>
-                      <span
-                        className={s.swatchChip}
-                        style={{
-                          background: sample.swatchImage ? `${sample.color} url(${sample.swatchImage}) center / cover` : sample.color,
-                        }}
-                      />
-                      <span>{sample.name}</span>
-                    </button>
-                  ))}
-                </div>
-                <p className={s.note}>
-                  사진과 화면 색상은 실제 샘플과 다를 수 있어 출장 방문 시 실물을 보고 선택하실 수 있습니다. 색상은 방문 실측 때 실물로 확인합니다. 먼저 사진 2장과 지역·교체 범위를 보내 예상 견적을 확인하세요.
-                </p>
-              </div>
             </div>
           </section>
 
