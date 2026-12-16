@@ -24,6 +24,7 @@ import {
   BeforeAfterSlider,
   RunCrew,
   FounderCard,
+  YouTubeEmbed,
 } from "./premium/Blocks";
 import { display, bandSerif } from "./premium/fonts";
 import s from "./premium/premium.module.css";
@@ -149,21 +150,6 @@ const PROCESS_PHOTOS = [
   },
 ];
 
-// 실제 시공 사례: 같은 구도로 맞춘 전후 사진 (원본은 case-104, case-043)
-const CASE_SLIDERS = [
-  {
-    before: "/images/cases/case-104-ba-before.jpg",
-    after: "/images/cases/case-104-ba-after.jpg",
-    beforeAlt: "서울 성동구 싱크대 문짝 교체 전",
-    afterAlt: "서울 성동구 싱크대 문짝 교체 후",
-  },
-  {
-    before: "/images/cases/case-043-ba-before.jpg",
-    after: "/images/cases/case-043-ba-after.jpg",
-    beforeAlt: "인천 청라 싱크대 문짝 교체 전",
-    afterAlt: "인천 청라 싱크대 문짝 교체 후",
-  },
-];
 
 const TRUST_ITEMS = [
   { n: "01", title: "3년 무상 재시공", desc: "문짝 들뜸, 경첩 문제 등 시공 후 3년간 무상으로 재시공해드립니다." },
@@ -450,41 +436,15 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
             </div>
           </section>
 
-          {/* 2. 실제 사례 */}
-          {featuredRegionalDoorCases.length > 0 && (
-            <section data-service-section="cases" id="sink-door-cases" className={s.section}>
-              <div className={s.wrap}>
-                <h2 className={`${s.kicker} ${s.kickerLg}`}><span className={s.mark}>{region ? `${region} 싱크대 문짝 교체 실제 사례` : "실제 시공 사례"}</span></h2>
-
-                {/* 글 없이 사진만: 서울 성동구 · 인천 청라 전후를 막대로 비교 (구도 맞춘 사진) */}
-                <div className={`${s.works} ${s.baPair}`}>
-                  {CASE_SLIDERS.map((c) => (
-                    <BeforeAfterSlider key={c.before} before={c.before} after={c.after} beforeAlt={c.beforeAlt} afterAlt={c.afterAlt} />
-                  ))}
-                </div>
-                <section id="sink-door-case-video" aria-labelledby="sink-door-case-video-title" className={s.caseVideo}>
-                  <header>
-                    <h3 id="sink-door-case-video-title">실제 시공 영상</h3>
-                    <a href={`https://www.youtube.com/watch?v=${REAL_VIDEO_ID}`} target="_blank" rel="noopener noreferrer">
-                      유튜브에서 보기 <span aria-hidden="true">↗</span>
-                    </a>
-                  </header>
-                  {activeTab === "detail" && (
-                    <iframe
-                      src={`https://www.youtube-nocookie.com/embed/${REAL_VIDEO_ID}?playsinline=1`}
-                      title="리스토리 스튜디오 싱크대 문짝 교체 시공 영상"
-                      width="960"
-                      height="540"
-                      loading="lazy"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      allow="autoplay; encrypted-media; picture-in-picture; web-share"
-                      allowFullScreen
-                    />
-                  )}
-                </section>
+          {/* 2. 실제 시공 영상 (2026-12-16: 전후 사례 2개 빼고 상부장 페이지처럼 보이면 소리 끈 채 자동 재생) */}
+          <section data-service-section="cases" id="sink-door-cases" className={`${s.section} ${s.videoLead}`}>
+            <div className={s.wrap}>
+              <h2 className={`${s.kicker} ${s.kickerLg}`}><span className={s.mark}>{region ? `${region} 싱크대 문짝 교체 실제 사례` : "실제 시공 사례"}</span></h2>
+              <div className={`${s.glass} ${s.videoCard}`}>
+                <YouTubeEmbed videoId={REAL_VIDEO_ID} title="리스토리 스튜디오 싱크대 문짝 교체 시공 영상" />
               </div>
-            </section>
-          )}
+            </div>
+          </section>
 
           {/* 거대한 회색 영문 */}
           <Scrub className={`${s.marquee} ${s.marqueeBlue} ${bandSerif.variable}`} aria-hidden="true">
