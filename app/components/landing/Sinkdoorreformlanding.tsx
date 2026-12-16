@@ -23,6 +23,7 @@ import {
   FaqList,
   BeforeAfterSlider,
   RunCrew,
+  FounderCard,
 } from "./premium/Blocks";
 import { display, bandSerif } from "./premium/fonts";
 import s from "./premium/premium.module.css";
@@ -42,6 +43,9 @@ const REAL_SAMPLE_CHECK_IMAGE = "/images/door/real-sample-check.webp";
 const CUSTOM_PRODUCTION_IMAGE = "/images/door/factory-direct.gif";
 const FIELD_INSTALLATION_IMAGE = "/images/door/field-installation.webp";
 const SITE_URL = "https://www.restorystudio.co.kr";
+// 무료 전자책 (2026-12-16): 문짝 자재·용어·견적 보는 법
+const DOOR_EBOOK_URL = "/ebooks/restory-sink-door-materials-guide.pdf";
+const DOOR_EBOOK_FILE_NAME = "싱크대 문짝 자재와 용어, 그리고 견적 보는 법 - 리스토리 스튜디오.pdf";
 
 type SinkDoorCase = (typeof cases)[number];
 
@@ -331,7 +335,7 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
             onClick={() => {
               setActiveTab("detail");
               window.setTimeout(() => {
-                document.getElementById("sink-door-cases")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                document.getElementById("sink-door-founder")?.scrollIntoView({ behavior: "smooth", block: "start" });
               }, 0);
             }}
             aria-pressed={activeTab === "detail"}>
@@ -355,6 +359,97 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
         </div>
 
         <div className={activeTab === "detail" ? "block" : "hidden"}>
+          {/* 1-1. 형제 대표 카드 + 공동대표 고현호 편지 (2026-12-16, 사용자 글 그대로 · 맞춤법·띄어쓰기만 손봄) */}
+          <section data-service-section="founder" id="sink-door-founder" className={s.founderSection}>
+            <div className={`${s.wrap} ${s.founderSplit}`}>
+              <div className={s.founderCards}>
+                <FounderCard
+                  role="리스토리 스튜디오 대표"
+                  name="고관호"
+                  src="/gisal-assets/restory-field-cutout-v2.png"
+                  width={1600}
+                  height={1589}
+                />
+                <FounderCard
+                  role="리스토리 스튜디오 공동대표"
+                  name="고현호"
+                  src="/gisal-assets/restory-second-cutout-v2.png"
+                  width={1060}
+                  height={1484}
+                />
+              </div>
+              <div className={s.founderLetter}>
+                <p className={s.founderGreeting}>안녕하세요. 리스토리를 친형이랑 운영하고 있는 고현호입니다.</p>
+                <p>어머니가 돌아가시고 나서 두 형제가 정말 열심히 가구 리폼 수리 사업을 일궈 왔습니다.</p>
+                <p>일을 하다 보니 인테리어업에 정보 불균형이 있다는 것을 깨달았습니다.</p>
+                <p>어디에 물어볼 곳도 없고, 견적도 어떻게 산출하는 건지에 대한 것도 모르시는 분들이 많았습니다.</p>
+                <p>보통 아파트 평당으로 두루뭉술하게 견적을 내시는 업자분들이 많았습니다.</p>
+                <p>
+                  저희는 <span className={s.mark}>문짝 개수, 자재 개수로 견적</span>을 내고 있습니다.
+                  <br />
+                  형은 그냥 평당으로 편하게 가자고 했지만, 제 고집으로 이렇게 운영하고 있습니다.
+                </p>
+                <p>많은 분들이 더 쉽게 인테리어를 할 수 있도록 아래 전자책도 준비해 놓았습니다.</p>
+                <p className={s.founderPromise}>
+                  <span className={s.mark}>뒤통수 당하지 않고, 합리적인 리폼이 기준이 되는 세상을 만들기 위해 열심히 하겠습니다!!</span>
+                </p>
+                <p className={s.founderSign}>고현호 드림</p>
+              </div>
+            </div>
+          </section>
+
+          {/* 1-2. 무료 전자책: 편지의 "아래 전자책" (입체 책 표지 + 한 문장 + 내려받기) */}
+          <section data-service-section="ebook" id="sink-door-ebook" className={s.ebookSection}>
+            <div className={s.wrap}>
+              <div className={s.ebookCard}>
+                <a
+                  href={DOOR_EBOOK_URL}
+                  download={DOOR_EBOOK_FILE_NAME}
+                  className={s.ebookCover}
+                  data-cta="door_ebook_cover"
+                  aria-label="전자책 표지 눌러서 내려받기"
+                >
+                  <span className={s.ebookBook}>
+                    <span className={s.ebookBack} aria-hidden="true" />
+                    <span className={s.ebookPages} aria-hidden="true" />
+                    <span className={s.ebookFront}>
+                      <Image
+                        src="/images/premium/ebook/door-ebook-cover.jpg"
+                        alt="전자책 표지: 싱크대 문짝 자재와 용어, 그리고 견적 보는 법 · 리스토리 스튜디오 공동대표 고현호"
+                        width={634}
+                        height={900}
+                        sizes="(min-width: 900px) 260px, 44vw"
+                      />
+                    </span>
+                  </span>
+                </a>
+                <div className={s.ebookBody}>
+                  <p className={s.ebookEyebrow}>무료 전자책 · PDF 19쪽</p>
+                  <h2 className={s.ebookTitle}>
+                    싱크대 문짝 자재와 용어,
+                    <br />
+                    <span className={s.mark}>그리고 견적 보는 법</span>
+                  </h2>
+                  <p className={s.ebookLead}>훑어보시면, 견적서에 적힌 말이 무슨 뜻인지 다 보이실 겁니다!</p>
+                  <a href={DOOR_EBOOK_URL} download={DOOR_EBOOK_FILE_NAME} className={s.ebookBtn} data-cta="door_ebook_download">
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                      <path
+                        d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    전자책 무료로 받기
+                  </a>
+                  <p className={s.ebookNote}>PDF 2.4MB · 누르면 바로 내려받아요</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
           {/* 2. 실제 사례 */}
           {featuredRegionalDoorCases.length > 0 && (
             <section data-service-section="cases" id="sink-door-cases" className={s.section}>
