@@ -5108,9 +5108,20 @@ button:hover .rollChar {
 
   .ebookCard {
     grid-template-columns: 240px minmax(0, 1fr);
-    gap: 48px;
+    gap: 0 48px;
     align-items: center;
     padding: 40px 48px;
+  }
+
+  /* 표지는 왼쪽 칸, 글은 오른쪽 칸에 못박음. 브라우저 확장 등이 PDF 링크 옆에
+     뭔가를 끼워 넣어도 글이 표지 밑 좁은 칸으로 밀려 내려가지 않게 (2026-12-16) */
+  .ebookCard > .ebookCover {
+    grid-area: 1 / 1;
+  }
+
+  .ebookCard > .ebookBody {
+    grid-area: 1 / 2;
+    min-width: 0;
   }
 
   .ebookCover {

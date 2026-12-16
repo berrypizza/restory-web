@@ -477,12 +477,6 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
                 ))}
               </InView>
             </div>
-            <div className={`${s.glass} ${s.afterCard}`}>
-              <p className={s.rowTitle}>수리와 교체를 나누는 기준은 ‘기존 장의 상태’입니다.</p>
-              <p className={s.body}>
-                몸통이 다시 힘을 받을 수 있으면 보강 후 재설치를 검토합니다. 판재가 넓게 터졌거나 물에 불어 강도가 떨어졌다면 새 제작이 필요할 수 있습니다.
-              </p>
-            </div>
           </div>
         </section>
 
