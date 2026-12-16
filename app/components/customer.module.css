@@ -182,3 +182,31 @@ ol.points { list-style: decimal; }
   .reviewBox { grid-template-columns: 1fr; gap: 9px; }
   .reviewBox > div { display: flex; justify-content: space-between; align-items: center; }
 }
+
+/* 제목 형광펜 한 줄 (2026-12-16) */
+.titleMark {
+  padding: 0 0.06em;
+  margin: 0 -0.06em;
+  background-image: linear-gradient(rgba(49, 130, 246, 0.24), rgba(49, 130, 246, 0.24));
+  background-repeat: no-repeat;
+  background-position: 0 90%;
+  background-size: 100% 0.44em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  animation: titleMarkDraw 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s both;
+}
+
+@keyframes titleMarkDraw {
+  from {
+    background-size: 0% 0.44em;
+  }
+  to {
+    background-size: 100% 0.44em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .titleMark {
+    animation: none;
+  }
+}

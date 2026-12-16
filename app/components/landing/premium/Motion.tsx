@@ -207,7 +207,7 @@ export function RiseLines({
           <span
             className={s.riseLine}
             style={{ transitionDelay: `${delay + i * 70}ms`, animationDelay: `${delay + i * 70}ms` }}>
-            {l}
+            <span className={s.riseText}>{l}</span>
           </span>
           {i === glitchLine &&
             [s.gtR, s.gtG, s.gtB].map((c) => (

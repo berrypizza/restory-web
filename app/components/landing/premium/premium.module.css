@@ -4548,3 +4548,38 @@ button:hover .rollChar {
     font-size: clamp(36px, 3.3vw, 50px);
   }
 }
+
+/* ─────────────────────────────────────────
+   제목 형광펜 한 줄 (2026-12-16): 히어로 제목의 마지막 줄(핵심 문구)에만
+   제목이 올라온 뒤 왼쪽에서 오른쪽으로 그어짐
+───────────────────────────────────────── */
+.page {
+  --hl: rgba(49, 130, 246, 0.24);
+}
+
+.heroTitle:not(.heroTitleSm) .riseMask:last-child .riseText {
+  padding: 0 0.06em;
+  margin: 0 -0.06em;
+  background-image: linear-gradient(var(--hl), var(--hl));
+  background-repeat: no-repeat;
+  background-position: 0 90%;
+  background-size: 100% 0.44em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  animation: hlDraw 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.6s both;
+}
+
+@keyframes hlDraw {
+  from {
+    background-size: 0% 0.44em;
+  }
+  to {
+    background-size: 100% 0.44em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroTitle .riseText {
+    animation: none !important;
+  }
+}

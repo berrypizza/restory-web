@@ -22,7 +22,7 @@ export default function PublicIntro({ title, description, parents, photo, childr
     <div className={photo ? s.heroGrid : s.wrap}>
       <div className={s.heroText}>
         <Breadcrumb parents={parents} current={title} />
-        <h1 className={s.pageTitle}>{title}</h1>
+        <h1 className={s.pageTitle}><span className={s.titleMark}>{title}</span></h1>
         <p className={s.lead}>{description}</p>
         {children && <div className={s.actions}>{children}</div>}
       </div>
