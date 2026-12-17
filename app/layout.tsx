@@ -3,8 +3,7 @@ import "./globals.css";
 import LayoutBody from "@/app/components/LayoutBody";
 import Footer from "./components/Footer";
 import { LocalBusinessJsonLd } from "@/app/components/JsonLd";
-import { Analytics } from "@vercel/analytics/next";
-import { GoogleAnalytics } from "@next/third-parties/google";
+import SiteAnalytics from "@/app/components/SiteAnalytics";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -93,7 +92,7 @@ export default function RootLayout({
             "'Pretendard Variable', Pretendard, 'Wanted Sans Variable', -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif",
         }}>
         <LocalBusinessJsonLd />
-        <LayoutBody analytics={<><Analytics /><GoogleAnalytics gaId="G-ZT8HRBBXVR" /></>}>{children}</LayoutBody>
+        <LayoutBody analytics={<SiteAnalytics />}>{children}</LayoutBody>
         <Footer />
       </body>
     </html>
