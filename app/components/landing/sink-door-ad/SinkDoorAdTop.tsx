@@ -1,6 +1,5 @@
 import Image from "next/image";
-import KakaoIcon from "@/app/components/KakaoIcon";
-import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
+import AdHero from "./AdHero";
 import a from "./sinkDoorAd.module.css";
 
 /*
@@ -9,48 +8,23 @@ import a from "./sinkDoorAd.module.css";
  * 그 아래는 기존 싱크대 문짝 페이지 본문이 이어진다 (가격 없음, 검색 노출 안 함).
  */
 
-const SWOLLEN_DOOR = "/images/door/edge-water-damage.jpg";
-const HERO_KAKAO = buildTrackedContactPath("kakao", "sink_door_ad_hero");
-const HERO_PHONE = buildTrackedContactPath("phone", "sink_door_ad_hero_phone");
-
 export default function SinkDoorAdTop() {
   return (
     <>
       {/* 광고 1장째 그대로: 부푼 문짝 사진 + 같은 문장 */}
-      <section data-service-section="hero" id="sink-door-outcome" className={a.hero}>
-        <Image src={SWOLLEN_DOOR} alt="물이 스며들어 불어 터진 싱크대 문짝 모서리" fill priority className={a.heroPhoto} sizes="100vw" />
-        <div className={a.heroInner}>
-          <p className={a.brandLine}>
-            <span>Restory</span> Kitchen
-          </p>
-          <p className={a.brandSub}>CHANGE THE DOORS. KEEP THE KITCHEN.</p>
-
-          <div className={a.heroBottom}>
-            <h1 className={a.heroTitle}>
-              <span className={a.thin}>싱크대 아래 문짝,</span>
-              이렇게 부풀었나요?
-            </h1>
-            <p className={a.caption}>
-              <b>타사 문짝</b> · 물이 스며들어 불어 터진 모서리
-            </p>
-            <p className={a.heroLead}>덮지 말고, 새로 맞춰 교체해요.</p>
-            <div className={a.ctaBox} data-sink-door-contact>
-              <a href={HERO_KAKAO} className={a.kakao} data-cta="sink_door_ad_hero">
-                <KakaoIcon />
-                {KAKAO_CTA_LABEL}
-              </a>
-              <a href={HERO_PHONE} className={a.phone} data-cta="sink_door_ad_hero_phone">
-                1688-2957 전화 문의
-              </a>
-            </div>
-            <ul className={a.chips}>
-              <li>사진 2장이면 예상 견적</li>
-              <li>댐핑 경첩 무료 교체</li>
-              <li>3년 무상 A/S</li>
-            </ul>
-          </div>
-        </div>
-      </section>
+      <AdHero
+        photo="/images/door/edge-water-damage.jpg"
+        photoAlt="물이 스며들어 불어 터진 싱크대 문짝 모서리"
+        lineThin="싱크대 아래 문짝,"
+        lineBold="이렇게 부풀었나요?"
+        caption={
+          <>
+            <b>타사 문짝</b> · 물이 스며들어 불어 터진 모서리
+          </>
+        }
+        lead="덮지 말고, 새로 맞춰 교체해요."
+        cta="sink_door_ad_hero"
+      />
 
       {/* 광고 2장째: 범인은 모서리 접착선 */}
       <section data-service-section="problems" className={a.cause}>

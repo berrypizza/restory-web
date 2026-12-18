@@ -241,6 +241,32 @@
   color: #333d4b;
 }
 
+/* ── 감성2 광고(매일 보는 주방) 블록 ── */
+.slider {
+  margin-top: 24px;
+}
+
+.review {
+  margin: 16px 0 0;
+  padding: 20px;
+  border-radius: 16px;
+  background: #f4f6f9;
+}
+
+.review p {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.review cite {
+  display: block;
+  margin-top: 8px;
+  font-style: normal;
+  font-size: 13px;
+  color: #8b95a1;
+}
+
 @media (min-width: 900px) {
   .cause {
     padding: 88px 0;
