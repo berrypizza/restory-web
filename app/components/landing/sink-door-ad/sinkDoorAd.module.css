@@ -1,0 +1,254 @@
+/* 메타 광고 '물에 불은 문짝' 전용 랜딩의 윗부분 — 폰(390px 안팎) 기준, 넓은 화면은 가운데 좁은 칸 */
+
+.hero,
+.cause {
+  word-break: keep-all;
+  font-family: "Wanted Sans Variable", "Wanted Sans", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+
+/* ── 히어로: 광고 1장째 그대로 (어두운 사진) ── */
+.hero {
+  position: relative;
+  overflow: hidden;
+  min-height: calc(100svh - 64px);
+  display: flex;
+  background: #111;
+  color: #fff;
+}
+
+.heroPhoto {
+  object-fit: cover;
+  object-position: 50% 45%;
+  z-index: 0;
+}
+
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.05) 30%, rgba(0, 0, 0, 0.35) 52%, rgba(10, 10, 12, 0.94) 78%);
+}
+
+.heroInner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 26px 20px 30px;
+  display: flex;
+  flex-direction: column;
+}
+
+.brandLine {
+  font-family: var(--font-sofa-display), "Helvetica Neue", Arial, sans-serif;
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: #6f9bff;
+}
+
+.brandLine span {
+  font-weight: 700;
+}
+
+.brandSub {
+  margin-top: 6px;
+  font-family: var(--font-sofa-display), "Helvetica Neue", Arial, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.heroBottom {
+  margin-top: auto;
+  padding-top: 120px;
+  display: flex;
+  flex-direction: column;
+  animation: rise 0.6s ease both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.heroTitle {
+  font-size: clamp(32px, 9vw, 50px);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.035em;
+}
+
+.thin {
+  display: block;
+  font-weight: 400;
+}
+
+.caption {
+  margin-top: 10px;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.caption b {
+  color: #6f9bff;
+  font-weight: 700;
+}
+
+.heroLead {
+  margin: 18px 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.ctaBox {
+  display: flex;
+  flex-direction: column;
+}
+
+.kakao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 58px;
+  border-radius: 16px;
+  background: #fee500;
+  color: #191919;
+  font-size: 18px;
+  font-weight: 800;
+  box-shadow: 0 10px 24px -12px rgba(120, 100, 0, 0.45);
+}
+
+.kakao:active {
+  transform: scale(0.98);
+}
+
+.phone {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.86);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* ── 광고 2장째: 범인은 모서리 접착선 ── */
+.cause {
+  padding: 56px 0;
+  background: #fff;
+  color: #191f28;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.kicker {
+  font-size: 14px;
+  font-weight: 700;
+  color: #2a66f0;
+}
+
+.h2 {
+  margin-top: 8px;
+  font-size: clamp(27px, 7.4vw, 38px);
+  font-weight: 800;
+  line-height: 1.28;
+  letter-spacing: -0.035em;
+}
+
+/* 사이트 제목과 같은 연한 파란 형광펜 */
+.hl {
+  background-image: linear-gradient(rgba(49, 130, 246, 0.24), rgba(49, 130, 246, 0.24));
+  background-repeat: no-repeat;
+  background-position: 0 90%;
+  background-size: 100% 0.44em;
+}
+
+.body {
+  margin-top: 12px;
+  font-size: 17px;
+  line-height: 1.6;
+  color: #4e5968;
+}
+
+.body b {
+  color: #191f28;
+}
+
+.photo {
+  margin-top: 24px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #f2f4f6;
+}
+
+/* 위쪽(화살표·엣지 이름)만 보이게 자름 — 아래는 빈 회색 벽 */
+.photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 4;
+  object-fit: cover;
+  object-position: 50% 0%;
+}
+
+.callout {
+  margin-top: 16px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: #e8f3ff;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.callout b {
+  font-size: 17px;
+  color: #1b64da;
+}
+
+.callout span {
+  font-size: 15px;
+  color: #333d4b;
+}
+
+@media (min-width: 900px) {
+  .cause {
+    padding: 88px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroBottom {
+    animation: none;
+  }
+}

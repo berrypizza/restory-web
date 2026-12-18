@@ -191,9 +191,11 @@ function RegionalDoorCaseItemListJsonLd({ name, items }: { name: string; items: 
 interface Props {
   keyword?: string;
   canonicalUrl?: string;
+  /** 광고 전용 랜딩: 기본 히어로 대신 보여 줄 윗부분 + 분석용 이름 (예: /landing/sink-door-swollen) */
+  ad?: { top: React.ReactNode; keyword: string };
 }
 
-export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) {
+export default function SinkdoorReformLanding({ keyword, canonicalUrl, ad }: Props) {
   const [activeTab, setActiveTab] = useState<"detail" | "reviews">("detail");
   const [selectedColorName, setSelectedColorName] = useState(COLOR_SAMPLE_PREVIEWS[0].name);
   const selectedColor =
@@ -245,7 +247,7 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
   };
 
   return (
-    <main data-service-id="sink-door" data-service-keyword={keyword} className={`${s.page} ${display.variable}`}>
+    <main data-service-id="sink-door" data-service-keyword={keyword ?? ad?.keyword} className={`${s.page} ${display.variable}`}>
       <ServiceJsonLd
         name={region ? `${region} 싱크대 문짝 교체·리폼` : "싱크대 문짝 교체·리폼"}
         description="싱크대 문짝만 교체해도 새 주방처럼. 전체 교체 비용의 1/5~. 당일 시공, 3년 무상 A/S, 경첩 무료 교체."
@@ -264,55 +266,59 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl }: Props) 
       />
 
       {/* 1. HERO — 밝은 주방 사진 위 반투명 안개, 흐린 빛 구체, 텍스처가 채워진 대형 제목 */}
-      <Scrub as="section" data-service-section="hero" data-premium-hero id="sink-door-outcome" className={s.hero}>
-        <div className={s.heroBg}>
-          <Image src="/images/door/hero-kitchen-studio.jpg" alt="" fill priority className="object-cover" sizes="100vw" />
-        </div>
-        <span className={`${s.orb} ${s.orbA}`} aria-hidden="true" />
-        <span className={`${s.orb} ${s.orbB}`} aria-hidden="true" />
-        <span className={`${s.orb} ${s.orbC}`} aria-hidden="true" />
-        <span className={s.grain} aria-hidden="true" />
-        <div className={s.heroTrail}>
-          <LandingTrail field="kitchen" title="싱크대 문짝 교체" />
-        </div>
-        <p className={s.heroGhost} aria-hidden="true">
-          RE&apos;STORY SINK DOOR
-        </p>
-
-        <div className={`${s.wrap} ${s.heroInner}`}>
-          <p className={`${s.heroEyebrow} ${s.heroFade}`}>
-            {region ? `${region} 싱크대 문짝 ${type || "교체"}` : "Re'Story · Sink Door Renewal"}
+      {ad ? (
+        ad.top
+      ) : (
+        <Scrub as="section" data-service-section="hero" data-premium-hero id="sink-door-outcome" className={s.hero}>
+          <div className={s.heroBg}>
+            <Image src="/images/door/hero-kitchen-studio.jpg" alt="" fill priority className="object-cover" sizes="100vw" />
+          </div>
+          <span className={`${s.orb} ${s.orbA}`} aria-hidden="true" />
+          <span className={`${s.orb} ${s.orbB}`} aria-hidden="true" />
+          <span className={`${s.orb} ${s.orbC}`} aria-hidden="true" />
+          <span className={s.grain} aria-hidden="true" />
+          <div className={s.heroTrail}>
+            <LandingTrail field="kitchen" title="싱크대 문짝 교체" />
+          </div>
+          <p className={s.heroGhost} aria-hidden="true">
+            RE&apos;STORY SINK DOOR
           </p>
-          <RiseLines onLoad as="h1" className={s.heroTitle} lines={heroTitle} glitchLine={region ? undefined : 2} />
-          {/* 실제 시공 전후 (경기 광명) — 막대를 좌우로 끌어 비교 */}
-          {compareCase && (
-            <div className={`${s.heroBa} ${s.heroFade}`} style={{ animationDelay: "0.2s" }}>
-              <BeforeAfterSlider
-                before="/images/cases/case-073-ba-before.jpg"
-                after="/images/cases/case-073-ba-after.jpg"
-                beforeAlt="경기 광명 싱크대 문짝 교체 전 주방"
-                afterAlt="경기 광명 싱크대 문짝 교체 후 주방"
-              />
-            </div>
-          )}
 
-          <div className={`${s.heroGlass} ${s.heroFade}`} style={{ animationDelay: "0.35s" }} data-sink-door-contact>
-            <div className={s.btnRow}>
-              <a href={REQUEST_URL} className={s.btnKakao} data-cta="sink_door_request_hero">
-                <KakaoIcon />
-                {KAKAO_CTA_LABEL}
-              </a>
-              <a href={PHONE} className={s.btnDark} data-cta="sink_door_video_phone">
-                <RollText text="1688-2957 전화 문의" />
-                <Arrow />
-              </a>
+          <div className={`${s.wrap} ${s.heroInner}`}>
+            <p className={`${s.heroEyebrow} ${s.heroFade}`}>
+              {region ? `${region} 싱크대 문짝 ${type || "교체"}` : "Re'Story · Sink Door Renewal"}
+            </p>
+            <RiseLines onLoad as="h1" className={s.heroTitle} lines={heroTitle} glitchLine={region ? undefined : 2} />
+            {/* 실제 시공 전후 (경기 광명) — 막대를 좌우로 끌어 비교 */}
+            {compareCase && (
+              <div className={`${s.heroBa} ${s.heroFade}`} style={{ animationDelay: "0.2s" }}>
+                <BeforeAfterSlider
+                  before="/images/cases/case-073-ba-before.jpg"
+                  after="/images/cases/case-073-ba-after.jpg"
+                  beforeAlt="경기 광명 싱크대 문짝 교체 전 주방"
+                  afterAlt="경기 광명 싱크대 문짝 교체 후 주방"
+                />
+              </div>
+            )}
+
+            <div className={`${s.heroGlass} ${s.heroFade}`} style={{ animationDelay: "0.35s" }} data-sink-door-contact>
+              <div className={s.btnRow}>
+                <a href={REQUEST_URL} className={s.btnKakao} data-cta="sink_door_request_hero">
+                  <KakaoIcon />
+                  {KAKAO_CTA_LABEL}
+                </a>
+                <a href={PHONE} className={s.btnDark} data-cta="sink_door_video_phone">
+                  <RollText text="1688-2957 전화 문의" />
+                  <Arrow />
+                </a>
+              </div>
             </div>
           </div>
-        </div>
-        <div className={s.scrollCue} aria-hidden="true">
-          SCROLL <span />
-        </div>
-      </Scrub>
+          <div className={s.scrollCue} aria-hidden="true">
+            SCROLL <span />
+          </div>
+        </Scrub>
+      )}
 
       <nav aria-label="싱크대 문짝 교체 상세·리뷰" data-public-detail-tabs className={s.detailTabs}>
         <div className="mx-auto grid max-w-[720px] grid-cols-2 text-center">
