@@ -1,14 +1,14 @@
 import type { FunnelView } from "./report";
 
-// '어디서 어디로' 그림의 자리 계산. 폭 360 안에 위에서 아래로: 들어온 길 4칸 → 처음 본 페이지 4칸 → 그냥 나감 / 상담 버튼.
+// '어디서 어디로' 그림의 자리 계산. 폭 360 안에 위에서 아래로: 들어온 길 5칸 → 처음 본 페이지 4칸 → 그냥 나감 / 상담 버튼.
 
 export type Box = { x: number; y: number; w: number; h: number };
 type Point = { x: number; y: number };
 export type Ribbon = { key: string; from: string; to: string; n: number; width: number; d: string; arrow: string; tag: Box | null; pinned: boolean };
 
-const WIDTH = 360, GAP = 8;
-const CELL = (WIDTH - GAP * 3) / 4;
-const Y1 = 4, H1 = 82, BAND1 = 112;
+const WIDTH = 360, GAP = 6;
+const CELL = (WIDTH - GAP * 4) / 5;
+const Y1 = 4, H1 = 98, BAND1 = 112;
 const Y2 = Y1 + H1 + BAND1, SITE_HEAD = 34, H2 = 74, PAD = 7;
 const PAGE_CELL = (WIDTH - PAD * 2 - 6 * 3) / 4;
 const SITE_H = SITE_HEAD + H2 + PAD, BAND2 = 96;

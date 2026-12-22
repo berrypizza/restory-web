@@ -43,6 +43,8 @@ export default function YoutubeProblemFinder() {
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
     const forced = searchParams.get("finder") === "1";
+    // 영상별 링크(/y/upper-0829)로 맞는 서비스 페이지에 바로 온 손님에게는 다시 묻지 않는다
+    if (!forced && searchParams.get("utm_medium") === "video" && window.location.pathname !== "/") return;
     const sourceValues = [
       searchParams.get("utm_source"),
       searchParams.get("source"),

@@ -1,6 +1,7 @@
 import {
   describePage, isSource, PAGE_GROUP_LABEL, PAGE_GROUPS, SOURCE_LABEL, UNKNOWN_PATH, type PageGroup, type SourceKey,
 } from "@/lib/funnel";
+import { youtubeName } from "@/lib/youtube-links";
 import { today } from "../lib/utils";
 
 // ───────── 기간 (한국 날짜) ─────────
@@ -45,10 +46,10 @@ function total(lines: Line[], pick: (line: Line) => boolean = () => true) {
   return sum;
 }
 
-export const CHANNELS = ["ad", "naver", "insta", "etc"] as const;
+export const CHANNELS = ["ad", "naver", "insta", "youtube", "etc"] as const;
 export type Channel = (typeof CHANNELS)[number];
-export const CHANNEL_LABEL: Record<Channel, string> = { ad: "메타 광고", naver: "네이버", insta: "인스타", etc: "그 밖" };
-const CHANNEL_OF: Partial<Record<SourceKey, Channel>> = { ad_meta: "ad", ad_naver: "naver", naver: "naver", naver_blog: "naver", instagram: "insta" };
+export const CHANNEL_LABEL: Record<Channel, string> = { ad: "메타 광고", naver: "네이버", insta: "인스타", youtube: "유튜브", etc: "그 밖" };
+const CHANNEL_OF: Partial<Record<SourceKey, Channel>> = { ad_meta: "ad", ad_naver: "naver", naver: "naver", naver_blog: "naver", instagram: "insta", youtube: "youtube" };
 export const channelOf = (source: string): Channel => (isSource(source) ? CHANNEL_OF[source] : undefined) ?? "etc";
 
 const TAG_LABEL: Record<string, string> = {
@@ -61,21 +62,24 @@ export const tagLabel = (tag: string) => TAG_LABEL[tag] ?? tag;
 
 export type Flow = { from: string; to: string; n: number };
 export type Node = Count & { id: string; label: string; was: Count | null };
-export type Row = Count & { id: string; label: string; group: string; parts: (Count & { label: string })[] };
+/** pages: 이 소재·영상으로 와서 처음 본 페이지들 */
+export type Part = Count & { label: string; pages: string[] };
+export type Row = Count & { id: string; label: string; group: string; parts: Part[] };
 export type FunnelView = {
   site: Node; channels: Node[]; pages: Node[]; flows: Flow[]; sources: Row[]; landings: Row[]; unknown: number; quiet: { label: string; visits: number; expected: number } | null;
 };
 
-function rowsBy(lines: Line[], key: (line: Line) => { id: string; label: string; group: string; part: string }) {
-  const map = new Map<string, Row & { byPart: Map<string, Count & { label: string }> }>();
+function rowsBy(lines: Line[], key: (line: Line) => { id: string; label: string; group: string; part: string; page?: string }) {
+  const map = new Map<string, Row & { byPart: Map<string, Part> }>();
   for (const line of lines) {
-    const { id, label, group, part } = key(line);
+    const { id, label, group, part, page } = key(line);
     const row = map.get(id) ?? { id, label, group, parts: [], byPart: new Map(), ...zero() };
     map.set(id, row);
     add(row, line);
-    const piece = row.byPart.get(part) ?? { label: part, ...zero() };
+    const piece = row.byPart.get(part) ?? { label: part, pages: [], ...zero() };
     row.byPart.set(part, piece);
     add(piece, line);
+    if (page && !piece.pages.includes(page)) piece.pages.push(page);
   }
   return [...map.values()].map(({ byPart, ...row }): Row => ({ ...row, parts: [...byPart.values()].sort((a, b) => b.visits - a.visits || b.contacts - a.contacts) }))
     .filter(row => row.visits > 0 || row.contacts > 0)
@@ -99,8 +103,9 @@ export function buildView(raw: RawReport, compare: boolean): FunnelView {
     { from: page.id, to: "contact", n: page.contacts },
   );
 
-  const sources = rowsBy(now, ([source, tag]) => ({
-    id: source, label: isSource(source) ? SOURCE_LABEL[source] : source, group: channelOf(source), part: tag ? tagLabel(tag) : "",
+  const sources = rowsBy(now, ([source, tag, path]) => ({
+    id: source, label: isSource(source) ? SOURCE_LABEL[source] : source, group: channelOf(source),
+    part: !tag ? "" : source === "youtube" ? youtubeName(tag) : tagLabel(tag), page: describePage(path).label,
   }));
   const landings = rowsBy(now, ([, , path]) => {
     const page = describePage(path);

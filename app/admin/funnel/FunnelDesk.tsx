@@ -11,6 +11,8 @@ import s from "./funnel.module.css";
 
 type Loaded = { view: FunnelView; first: string | null; live: string | null };
 
+const GOAL_NAMES = [["kakao", "카톡"], ["phone", "전화"], ["request", "사진 접수"]] as const;
+
 const kstDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
 
 function rangeText(period: Period, first: string | null) {
@@ -42,7 +44,10 @@ function Rows({ title, rows, split }: { title: string; rows: Row[]; split?: bool
             {split && row.parts.some(part => part.label) && (
               <ul className={s.parts}>
                 {row.parts.map(part => (
-                  <li key={part.label}><span>{part.label || "소재 기록 없음"}</span><span>{count(part.visits)}명 · 상담 {count(part.contacts)}</span></li>
+                  <li key={part.label}>
+                    <span>{part.label || (row.id === "youtube" ? "어느 영상인지 모름" : "소재 기록 없음")}</span><span>{count(part.visits)}명 · 상담 {count(part.contacts)}</span>
+                    {row.id === "youtube" && <small>{[`처음 본 곳 ${part.pages.join(", ")}`, ...GOAL_NAMES.filter(([key]) => part[key] > 0).map(([key, name]) => `${name} ${count(part[key])}`)].join(" · ")}</small>}
+                  </li>
                 ))}
               </ul>
             )}
@@ -126,6 +131,8 @@ export default function FunnelDesk({ jobs }: { jobs: Job[] | null }) {
                 <li>하루에 기기 한 대를 1명으로 세요. 같은 사람이 이틀 오면 2명이에요.</li>
                 <li>상담은 카톡·전화·사진 접수 버튼을 누른 사람이에요. 실제로 말을 건 사람 수와는 달라요. 두 가지를 다 누르면 양쪽에 들어가요.</li>
                 <li>광고나 검색으로 온 손님이 30일 안에 직접 다시 오면 처음 온 길로 세요.</li>
+                <li>유튜브는 영상마다 다른 링크(예: /y/upper-0829)로 나눠 세요. 쇼츠 설명란 주소는 눌리지 않아서, 쇼츠를 보고 온 손님은 거의 채널 프로필 링크로 들어와요.</li>
+                <li>새 영상 링크는 /y/ 뒤에 주제와 올린 날짜를 쓰면 바로 돼요. door(문짝) · upper(상부장) · sofa(소파) · chair(의자) · table(테이블), 예: /y/door-0105</li>
                 <li>관리자에 로그인한 우리 기기, 로봇, 해외 접속은 세지 않아요.</li>
                 {current.live && <li>{shortDay(current.live)} 전 기록은 방문 분석에서 옮겨 온 숫자예요. 직접 온 손님의 첫 페이지와 광고 소재는 남아 있지 않아요.</li>}
               </ul>

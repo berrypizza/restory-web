@@ -69,6 +69,8 @@ function sourceByName(name: string): SourceKey | null {
 /** 주소의 꼬리표 → 이전 사이트 → 앱 안 브라우저 순서로 들어온 길을 알아본다. 모르면 direct. */
 export function classifyEntry(input: { search: string; referrer: string; siteHost: string; userAgent: string }): Entry {
   const q = new URLSearchParams(input.search);
+  // 유튜브 손님에게 뜨는 '서비스 찾기' 창에서 고른 주소는 새로 들어온 길이 아니다 (기억해 둔 영상 이름을 쓴다)
+  if (q.get("utm_medium") === "problem_finder") return { source: "direct", tag: "" };
   const named = q.get("utm_source") || q.get("source") || q.get("from") || q.get("ref") || "";
   const tag = cleanTag(q.get("utm_content") || q.get("utm_campaign"));
   const byName = sourceByName(named);

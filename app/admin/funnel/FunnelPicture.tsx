@@ -11,6 +11,7 @@ const ICON: Record<Channel, ReactNode> = {
   ad: <path d="M4 10v4h3l8 4.5v-13L7 10H4zM18.5 9.5a4 4 0 0 1 0 5" />,
   naver: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></>,
   insta: <><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none" /></>,
+  youtube: <><rect x="2" y="4.5" width="20" height="15" rx="4.5" /><path d="M10 8.8v6.4l5.4-3.2z" fill="currentColor" stroke="none" /></>,
   etc: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
 };
 const goals = [
@@ -58,11 +59,11 @@ export default function FunnelPicture({ view, beforeLabel }: { view: FunnelView;
         {...button(node.id, `${node.label} ${count(node.visits)}명, ${contact}`)}>
         <rect className={s.frame} x={box.x} y={box.y} width={box.w} height={box.h} rx="13" />
         {icon && <g className={s.icon} transform={`translate(${box.x + inset - 1} ${box.y + 9}) scale(.66)`}>{icon}</g>}
-        <text className={s.name} x={box.x + inset + (icon ? 18 : 0)} y={box.y + (icon ? 22 : 21)} style={{ fontSize: fit(node.label, box.w - inset - (icon ? 22 : 5), 13.5) }}>{node.label}</text>
-        <text className={s.number} x={box.x + inset} y={box.y + (icon ? 50 : 46)} style={{ fontSize: fit(`${count(node.visits)}명`, box.w - inset * 2, 23, 14) }}>
+        <text className={s.name} x={box.x + inset} y={box.y + (icon ? 41 : 21)} style={{ fontSize: fit(node.label, box.w - inset - 5, 13.5) }}>{node.label}</text>
+        <text className={s.number} x={box.x + inset} y={box.y + (icon ? 67 : 46)} style={{ fontSize: fit(`${count(node.visits)}명`, box.w - inset * 2, 23, 14) }}>
           {count(node.visits)}<tspan className={s.unit}>명</tspan>
         </text>
-        <text className={s.sub} data-contact={node.contacts > 0 || undefined} x={box.x + inset} y={box.y + (icon ? 70 : 64)} style={{ fontSize: fit(contact, box.w - inset - 4, 12.5) }}>{contact}</text>
+        <text className={s.sub} data-contact={node.contacts > 0 || undefined} x={box.x + inset} y={box.y + (icon ? 86 : 64)} style={{ fontSize: fit(contact, box.w - inset - 4, 12.5) }}>{contact}</text>
       </g>
     );
   };
@@ -72,9 +73,10 @@ export default function FunnelPicture({ view, beforeLabel }: { view: FunnelView;
   const into = (id: string) => flows.filter(flow => flow.to === id && flow.n > 0).sort((a, b) => b.n - a.n).map(flow => `${names[flow.from]} ${count(flow.n)}`).join(" · ");
   const outOf = (id: string) => flows.filter(flow => flow.from === id && flow.n > 0).sort((a, b) => b.n - a.n).map(flow => `${names[flow.to]} ${count(flow.n)}`).join(" · ");
   const pressed = (sum: Count) => <>상담 버튼 <b>{count(sum.contacts)}명</b>{sum.contacts > 0 && percent(sum.contacts, sum.visits) && ` (${percent(sum.contacts, sum.visits)})`}</>;
+  const videos = channel?.id === "youtube" && view.sources.find(row => row.id === "youtube")?.parts.filter(part => part.label).slice(0, 3).map(part => `${part.label} ${count(part.visits)}`).join(" · ");
   let caption: ReactNode;
   if (site.visits === 0) caption = "이 기간에는 아직 기록이 없어요.";
-  else if (channel) caption = <><b>{channel.label}</b>에서 <b>{count(channel.visits)}명</b> → {pressed(channel)}<br />처음 본 곳: {outOf(channel.id) || "없음"}</>;
+  else if (channel) caption = <><b>{channel.label}</b>에서 <b>{count(channel.visits)}명</b> → {pressed(channel)}<br />처음 본 곳: {outOf(channel.id) || "없음"}{videos && <><br />영상: {videos}</>}</>;
   else if (page) caption = <><b>{page.label}</b>부터 본 사람 <b>{count(page.visits)}명</b> → {pressed(page)}<br />들어온 길: {into(page.id) || "없음"}{page.id === "home" && view.unknown > 0 && <><br />첫 페이지 기록이 없는 직접 방문 {count(view.unknown)}명도 여기에 들어 있어요</>}</>;
   else if (selected === "contact") caption = <>{pressed(site)}<br />처음 본 곳: {into("contact") || "없음"}{site.intake > 0 && <><br />사진 접수를 끝까지 보낸 사람 {count(site.intake)}명</>}</>;
   else if (selected === "left") caption = <>상담 버튼을 안 누르고 나간 사람 <b>{count(left)}명</b><br />처음 본 곳: {into("left") || "없음"}</>;

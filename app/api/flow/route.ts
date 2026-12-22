@@ -25,7 +25,8 @@ export async function POST(request: NextRequest) {
   const { entry, fresh } = entryOf(request, text(input.search, 2000), text(input.referrer, 1000));
   const visitor = input.visitor;
   after(() => recordVisit({ visitor, entry, path, goal }));
-  if (fresh) done.cookies.set(SOURCE_COOKIE_NAME, packEntry(entry), {
+  // 상담 버튼 신호는 새로 들어온 게 아니다. 안에서 옮겨 다니며 꼬리표가 사라진 주소로 처음 온 길을 덮지 않는다
+  if (fresh && !goal) done.cookies.set(SOURCE_COOKIE_NAME, packEntry(entry), {
     path: "/", maxAge: SOURCE_COOKIE_SECONDS, sameSite: "lax", httpOnly: true, secure: request.nextUrl.protocol === "https:",
   });
   return done;

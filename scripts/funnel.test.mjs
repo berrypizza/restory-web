@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { classifyEntry, cleanPath, describePage, isBot, isCountedPath, packEntry, SOURCE_LABEL, unpackEntry } from "../lib/funnel.ts";
+import { youtubeLinkTarget, youtubeName } from "../lib/youtube-links.ts";
 
 const PHONE = "Mozilla/5.0 (Linux; Android 15; SM-S938N) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36";
 const from = (search, referrer = "", userAgent = PHONE) => {
@@ -59,4 +60,44 @@ test("기억해 둔 길은 아는 값만 되돌린다", () => {
   assert.deepEqual(unpackEntry(packEntry({ source: "ad_meta", tag: "reel_pov_install" })), { source: "ad_meta", tag: "reel_pov_install" });
   for (const bad of [undefined, "", "direct~", "nope~x", "__proto__~x"]) assert.equal(unpackEntry(bad), null);
   for (const key of Object.keys(SOURCE_LABEL)) assert.match(key, /^[a-z_]{2,16}$/);
+});
+
+test("유튜브 짧은 주소는 영상에 맞는 페이지로 보내고 영상 이름을 남긴다", () => {
+  const open = (slug, query = "") => {
+    const url = new URL(youtubeLinkTarget(slug, new URLSearchParams(query)), "https://www.restorystudio.co.kr");
+    assert.equal(url.host, "www.restorystudio.co.kr", slug);
+    return [url.pathname, from(url.search, "https://www.youtube.com/")];
+  };
+  assert.deepEqual(open("upper-0829"), ["/repair/sangbujang", "youtube:upper-0829"]);
+  assert.deepEqual(open("door-1222"), ["/kitchen/sink-door", "youtube:door-1222"]);
+  assert.deepEqual(open("sofa-0705"), ["/sofa", "youtube:sofa-0705"]);
+  assert.deepEqual(open("chair-0518"), ["/leather/restaurant-chair", "youtube:chair-0518"]);
+  assert.deepEqual(open("table-0713"), ["/leather/meeting-table", "youtube:table-0713"]);
+  assert.deepEqual(open("channel"), ["/", "youtube:channel"]);
+  // 도착 페이지는 모두 유입 흐름이 이름을 아는 페이지다
+  for (const topic of ["door", "upper", "sofa", "chair", "table"]) assert.doesNotMatch(describePage(open(`${topic}-0101`)[0]).label, /지역 글|그 밖/);
+  // 새 영상은 코드에 안 적어도 되고, 대문자·오타여도 손님은 들어온다
+  assert.deepEqual(open("Door-0105"), ["/kitchen/sink-door", "youtube:door-0105"]);
+  assert.deepEqual(open("dor-0105"), ["/", "youtube:dor-0105"]);
+  assert.deepEqual(open("constructor-1"), ["/", "youtube:constructor-1"]);
+  assert.deepEqual(open("//evil.test"), ["/", "youtube:eviltest"]);
+  assert.deepEqual(open("upper-0829", "utm_source=x&utm_content=y&finder=1"), ["/repair/sangbujang", "youtube:upper-0829"]);
+});
+
+test("유튜브 영상 이름을 한국말로 보여 준다", () => {
+  assert.equal(youtubeName("upper-0829"), "할머니 상부장 추락 (8/29)");
+  assert.equal(youtubeName("channel"), "채널 프로필 링크");
+  assert.equal(youtubeName("door-0105"), "문짝 영상 (1/5)");
+  assert.equal(youtubeName("door-event"), "문짝 영상 (event)");
+  assert.equal(youtubeName("door"), "문짝 영상");
+  assert.equal(youtubeName("dor-0105"), "dor-0105");
+  assert.equal(youtubeName("constructor"), "constructor");
+});
+
+test("이미 퍼진 유튜브 주소도 유튜브로 센다", () => {
+  assert.equal(from("?from=youtube", "https://www.youtube.com/"), "youtube");
+  assert.equal(from("", "https://www.youtube.com/"), "youtube");
+  assert.equal(from("", "https://youtu.be/"), "youtube");
+  // 유튜브 손님용 '서비스 찾기' 창에서 고른 주소는 새로 들어온 길이 아니다
+  assert.equal(from("?utm_source=youtube&utm_medium=problem_finder&utm_campaign=choice_sangbujang", "https://www.youtube.com/"), "direct");
 });
