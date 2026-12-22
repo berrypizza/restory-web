@@ -1,193 +1,145 @@
-/* 소파 랜딩 히어로 (2026-12-16 개편)
-   흰 바탕 + 옅은 설계도 격자, 왼쪽 큰 글씨(지역 키워드 · 공장 입고 X · 왕복 운반비 X),
-   오른쪽 소파 분해 그림, 아래 전화번호 + 카톡 버튼 */
+/* 소파 랜딩 첫 화면 (2026-12-22 개편, 시안 B)
+   실제 전후 사진 → 지역 키워드(h1) · 한 문장 → 약속 3칸 → 카톡 · 전화.
+   바로 아래 이어지는 전후 사례(.cases)도 같은 사진 틀(.pair)을 씀 */
 
 .hero {
   position: relative;
   background: #fff;
 }
 
-/* 옅은 파란 설계도 격자 — 그림 쪽(오른쪽 아래)만 보이게 */
-.grid {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(42, 102, 240, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(42, 102, 240, 0.07) 1px, transparent 1px);
-  background-size: 28px 28px;
-  mask-image: radial-gradient(ellipse 75% 60% at 70% 78%, #000 15%, transparent 72%);
-}
-
-/* 맨 아래 자 눈금 */
-.ruler {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 14px;
-  z-index: 0;
-  pointer-events: none;
-  border-top: 1px solid rgba(42, 102, 240, 0.16);
-  background:
-    repeating-linear-gradient(90deg, rgba(42, 102, 240, 0.4) 0 1px, transparent 1px 40px) top left / 100% 10px no-repeat,
-    repeating-linear-gradient(90deg, rgba(42, 102, 240, 0.22) 0 1px, transparent 1px 8px) top left / 100% 5px no-repeat;
-}
-
 .inner {
-  /* z-index 없음: 쌓임 맥락을 만들지 않아야 그림(.art)의 곱하기가 뒤 격자와 섞임 */
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    "copy"
-    "art"
-    "contact";
-  row-gap: 20px;
-  padding-top: 24px;
-  padding-bottom: 40px;
+  row-gap: 18px;
+  padding-bottom: 32px;
+}
+
+/* 전후 사진 한 쌍 — 폰 첫 화면에서는 좌우 끝까지 */
+.pair {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin: 0;
+  overflow: hidden;
+}
+
+.inner > .pair {
+  margin: 0 calc(var(--gutter) * -1);
+}
+
+.shot {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: #e8ecf2;
+}
+
+.inner > .pair .shot {
+  aspect-ratio: 1 / 1.12;
+}
+
+.shot img {
+  object-fit: cover;
+}
+
+.tag {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: rgba(25, 31, 40, 0.82);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.tag[data-after] {
+  background: #2a66f0;
+}
+
+.place {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 5px 10px;
+  border-top-left-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #333d4b;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .copy {
-  grid-area: copy;
   min-width: 0;
 }
 
-/* 소파 선 아이콘 + 리스토리 스튜디오 + 파란 지역 키워드(h1) */
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.brandIcon {
-  flex: none;
-  width: 64px;
-  height: auto;
-  color: #191f28;
-}
-
-.brandText {
-  min-width: 0;
-}
-
-.brandSmall {
-  margin: 0 0 2px;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: #333d4b;
-}
-
-.brandTitle {
+.keyword {
   margin: 0;
-  font-size: clamp(28px, 8vw, 46px);
+  color: #2a66f0;
+  font-size: clamp(22px, 6vw, 26px);
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 1.2;
   letter-spacing: -0.035em;
-  color: #2a66f0;
 }
 
-/* 공장 입고 X / 왕복 운반비 X */
-.punch {
-  margin: 22px 0 0;
-  display: flex;
-  flex-direction: column;
-  font-size: clamp(38px, 11vw, 76px);
+.headline {
+  margin: 8px 0 0;
+  color: #191f28;
+  font-size: clamp(30px, 8vw, 36px);
   font-weight: 800;
-  line-height: 1.12;
+  line-height: 1.26;
   letter-spacing: -0.045em;
-  color: #191f28;
 }
 
-.punch b {
-  font-family: var(--display);
-  font-weight: 800;
-  color: #2a66f0;
-  letter-spacing: 0;
-  margin-left: 0.12em;
-}
-
-.sub {
-  margin: 18px 0 0;
-  font-size: clamp(18px, 4.8vw, 26px);
-  font-weight: 500;
-  line-height: 1.5;
-  letter-spacing: -0.02em;
-  color: #4e5968;
-}
-
-.sub strong {
-  font-weight: 800;
-  color: #191f28;
-  background: linear-gradient(transparent 58%, rgba(49, 130, 246, 0.24) 58%, rgba(49, 130, 246, 0.24) 92%, transparent 92%);
-}
-
-/* 소파 분해 그림 — 흰 바탕이 격자에 겹쳐 보이도록 곱하기 */
-.art {
-  grid-area: art;
-  position: relative;
-  margin: 0 -8px;
-  mix-blend-mode: multiply;
-}
-
-.art img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.contact {
-  grid-area: contact;
-  min-width: 0;
-}
-
-.contactLabel {
-  display: flex;
-  align-items: center;
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin: 0 0 8px;
-  font-size: 17px;
-  font-weight: 800;
+  margin: 18px 0 0;
+}
+
+.facts div {
+  min-width: 0;
+  padding: 12px 6px 13px;
+  border-radius: 14px;
+  background: #f2f5fa;
+  text-align: center;
+}
+
+.facts dt {
+  color: #5a6675;
+  font-size: 14px;
+  font-weight: 600;
   letter-spacing: -0.02em;
+}
+
+.facts dd {
+  margin: 5px 0 0;
   color: #191f28;
-}
-
-.contactLabel svg {
-  flex: none;
-  width: 24px;
-  height: 24px;
-}
-
-.contactRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 20px;
-}
-
-.phone {
-  font-family: var(--display);
-  font-size: clamp(32px, 9vw, 54px);
+  font-size: 20px;
   font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: #2a66f0;
-  text-decoration: none;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
   white-space: nowrap;
 }
 
-.phone:hover {
-  color: #1b54d8;
+.cta {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
 }
 
-.kakao {
-  display: inline-flex;
+.cta a {
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  height: 52px;
-  padding: 0 20px;
+  min-height: 58px;
   border-radius: 14px;
   font-size: 17px;
   font-weight: 800;
@@ -196,113 +148,162 @@
   white-space: nowrap;
 }
 
+.kakao {
+  background: #fee500;
+  color: #191919;
+}
+
+.kakao:hover {
+  background: #fada0a;
+}
+
 .kakao svg {
   width: 20px;
   height: 20px;
 }
 
-/* 첫 화면 등장: 글은 아래에서 살짝, 그림은 조금 늦게 */
-.copy > *,
-.contact {
-  animation: sofaHeroUp 0.8s cubic-bezier(0.19, 1, 0.22, 1) both;
+.phone {
+  background: #191f28;
+  color: #fff;
 }
 
-.copy > :nth-child(2) {
-  animation-delay: 0.08s;
+.phone:hover {
+  background: #333d4b;
 }
 
-.copy > :nth-child(3) {
-  animation-delay: 0.16s;
+/* 컴퓨터에서는 눌러서 걸 수 없는 경우가 많아 번호를 같이 보여 줌 */
+.number {
+  display: none;
 }
 
-.contact {
-  animation-delay: 0.24s;
+.after {
+  margin: 10px 0 0;
+  color: #5a6675;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-align: center;
 }
 
-.art {
-  animation: sofaHeroArt 1s cubic-bezier(0.19, 1, 0.22, 1) 0.12s both;
+/* ── 첫 화면 바로 아래: 실제 전후 사례 두 건 ── */
+.cases {
+  padding: 40px 0 44px;
+  background: #fff;
 }
 
-@keyframes sofaHeroUp {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.casesTitle {
+  margin: 0;
+  color: #191f28;
+  font-size: clamp(26px, 6.6vw, 40px);
+  font-weight: 800;
+  line-height: 1.32;
+  letter-spacing: -0.04em;
 }
 
-@keyframes sofaHeroArt {
-  from {
-    opacity: 0;
-    transform: translateY(24px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.caseList {
+  display: grid;
+  gap: 28px;
+  margin-top: 22px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .copy > *,
-  .contact,
-  .art {
-    animation: none;
-  }
+.case {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.case .pair {
+  border-radius: 16px;
+}
+
+.caseText {
+  display: block;
+  margin: 12px 2px 0;
+  color: #4e5968;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+}
+
+.caseText b {
+  display: block;
+  color: #191f28;
+  font-size: 18px;
+  font-weight: 800;
 }
 
 @media (min-width: 900px) {
   .inner {
-    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-    grid-template-areas:
-      "copy art"
-      "contact art";
-    grid-template-rows: auto 1fr;
-    column-gap: 32px;
-    row-gap: 40px;
-    align-items: start;
-    padding-top: 56px;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    column-gap: 56px;
+    align-items: center;
+    padding-top: 40px;
     padding-bottom: 72px;
   }
 
-  .brandIcon {
-    width: 84px;
+  .inner > .pair {
+    order: 2;
+    margin: 0;
+    border-radius: 24px;
   }
 
-  .brandSmall {
-    font-size: 17px;
+  .inner > .pair .shot {
+    aspect-ratio: 3 / 4.3;
   }
 
-  .brandTitle {
-    font-size: clamp(36px, 3.4vw, 50px);
+  .keyword {
+    font-size: clamp(28px, 2.6vw, 36px);
   }
 
-  .punch {
-    margin-top: 34px;
-    font-size: clamp(56px, 5.4vw, 80px);
+  .headline {
+    margin-top: 12px;
+    font-size: clamp(46px, 4.4vw, 62px);
+    line-height: 1.2;
   }
 
-  .sub {
-    margin-top: 24px;
+  .facts {
+    gap: 12px;
+    margin-top: 32px;
   }
 
-  .art {
-    align-self: center;
-    margin: 0 -24px 0 0;
+  .facts div {
+    padding: 18px 8px 20px;
   }
 
-  .contact {
-    align-self: end;
+  .facts dt {
+    font-size: 16px;
   }
 
-  .contactLabel {
-    font-size: 19px;
+  .facts dd {
+    font-size: 24px;
   }
 
-  .kakao {
-    height: 56px;
+  .cta {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  .cta a {
+    min-height: 64px;
     font-size: 18px;
+  }
+
+  .number {
+    display: inline;
+  }
+
+  .after {
+    font-size: 15px;
+  }
+
+  .cases {
+    padding: 88px 0 96px;
+  }
+
+  .caseList {
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+    margin-top: 36px;
   }
 }

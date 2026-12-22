@@ -63,7 +63,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "언제 방문하고, 작업은 얼마나 걸리나요?",
-    a: "방문 일정은 지역과 예약 상황에 맞춰 상담합니다. 작업 소요시간은 내부 상태와 필요한 작업 범위를 확인한 뒤 상담합니다. 작업시간은 문의부터 방문까지의 대기 시간을 뜻하지 않습니다.",
+    a: "방문 일정은 지역과 예약 상황에 맞춰 상담합니다. 현장 작업은 보통 1~2시간 걸리고, 내부 상태와 필요한 작업 범위에 따라 달라질 수 있습니다. 작업시간은 문의부터 방문까지의 대기 시간을 뜻하지 않습니다.",
   },
   {
     q: "직접 소파를 옮겨야 하나요?",
@@ -71,7 +71,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "수리 후 다시 꺼지면 어떻게 하나요?",
-    a: "시공한 부위에 문제가 생기면 해당 부분의 사진과 증상을 보내주세요. A/S 대상 부위·기간·처리 방식은 작업 내용에 따라 상담에서 확인해 주세요.",
+    a: "소파 꺼짐 수리는 3년 무상 A/S를 해 드립니다. 시공한 부위에 문제가 생기면 해당 부분의 사진과 증상을 보내주세요. A/S 대상 부위와 처리 방식은 작업 내용에 따라 상담에서 확인해 주세요.",
   },
   {
     q: "가죽 교체나 의자 천갈이도 함께 문의할 수 있나요?",
@@ -92,6 +92,12 @@ const FEATURED_CASES = [
     cause: "S자 스프링 이탈",
     work: "이탈한 스프링을 잡고 엘라스틱 밴드로 보강",
   },
+];
+
+// 첫 화면 바로 아래 전후 사례 (내용은 lib/case-data.tsx 사례 글 그대로)
+const TOP_CASES = [
+  { id: "case-045", place: "서울 서초구", title: "탄성을 잃은 스펀지", work: "쿠션을 열어 스펀지를 보강하고, 속 구조까지 함께 손봤습니다." },
+  { id: "case-101", place: "인천 부평구", title: "늘어지고 빠진 밴드", work: "고탄성 밴드 9개를 더하고, 눌린 곳 5군데에 스펀지를 넣었습니다." },
 ];
 
 const METHOD_ITEMS = [
@@ -144,26 +150,27 @@ function parseKeyword(keyword: string): {
   return { region, symptom, sofaWord };
 }
 
-/* 히어로 아이콘: 소파 선 그림, 검은 원 전화기 */
-function SofaLineIcon({ className }: { className?: string }) {
+/* 전후 사진 한 쌍 (첫 화면 · 바로 아래 사례) */
+function SofaPair({ before, after, place, sizes, first }: {
+  before: string;
+  after: string;
+  place: string;
+  sizes: string;
+  /** 첫 화면 사진이면 미리 받아 둠 */
+  first?: boolean;
+}) {
   return (
-    <svg viewBox="0 0 84 60" className={className} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M16 30V12a5 5 0 0 1 5-5h42a5 5 0 0 1 5 5v18" />
-      <rect x="4" y="24" width="12" height="24" rx="5" />
-      <rect x="68" y="24" width="12" height="24" rx="5" />
-      <path d="M16 30h52M16 48h52" />
-      <path d="M20 40l4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4" stroke="#2a66f0" strokeWidth="2" />
-      <path d="M9 48v5M75 48v5" />
-    </svg>
-  );
-}
-
-function PhoneBadge() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="12" fill="#191f28" />
-      <path d="M8.6 6.6c.4-.4 1-.4 1.3 0l1.3 1.6c.3.4.3.9 0 1.2l-.8.9c.6 1.3 1.6 2.3 2.9 2.9l.9-.8c.3-.3.8-.3 1.2 0l1.6 1.3c.4.3.4.9 0 1.3l-.9.9c-.5.5-1.3.7-2 .4-2.9-1.1-5.1-3.3-6.2-6.2-.3-.7-.1-1.5.4-2z" fill="#fff" />
-    </svg>
+    <span className={h.pair}>
+      <span className={h.shot}>
+        <Image src={before} alt={`${place} 소파 수리 전`} fill preload={first} sizes={sizes} />
+        <span className={h.tag}>수리 전</span>
+      </span>
+      <span className={h.shot}>
+        <Image src={after} alt={`${place} 소파 수리 후`} fill preload={first} sizes={sizes} />
+        <span className={h.tag} data-after>수리 후</span>
+      </span>
+      <span className={h.place}>{place}</span>
+    </span>
   );
 }
 
@@ -302,67 +309,82 @@ export default function SofaCushionLanding({ keyword }: Props) {
       />
       <FAQJsonLd faqs={FAQ_ITEMS} />
 
-      {/* 1. HERO (2026-12-16 개편) — 흰 바탕 + 설계도 격자, 지역 키워드 · 공장 입고 X · 왕복 운반비 X, 소파 분해 그림, 전화 + 카톡 */}
-      <Scrub as="section" data-service-section="hero" data-premium-hero className={`${s.hero} ${h.hero}`}>
-        <span className={h.grid} aria-hidden="true" />
-        <span className={h.ruler} aria-hidden="true" />
+      {/* 1. HERO (2026-12-22 개편, 시안 B) — 실제 전후 사진 · 지역 키워드(h1) · 약속 3칸 · 카톡과 전화 */}
+      <section data-service-section="hero" data-premium-hero className={h.hero}>
         <div className={s.heroTrail}>
           <LandingTrail field="sofa" title="소파 복원" />
         </div>
 
         <div className={`${s.wrap} ${h.inner}`}>
+          <SofaPair
+            before="/images/sofa/before-after-1.jpg"
+            after="/images/sofa/before-after-2.jpg"
+            place="인천 송도 · 같은 소파"
+            sizes="(min-width: 900px) 340px, 50vw"
+            first
+          />
+
           <div className={h.copy}>
-            <div className={h.brand}>
-              <SofaLineIcon className={h.brandIcon} />
-              <div className={h.brandText}>
-                <p className={h.brandSmall}>리스토리 스튜디오</p>
-                <h1 className={h.brandTitle}>{heroKeyword}</h1>
-              </div>
-            </div>
-            <p className={h.punch}>
-              <span>
-                공장 입고 <b>X</b>
-              </span>
-              <span>
-                왕복 운반비 <b>X</b>
-              </span>
-            </p>
-            <p className={h.sub}>
-              집에서 <strong>1시간만에</strong> 받는
+            <h1 className={h.keyword}>{heroKeyword}</h1>
+            <p className={h.headline}>
+              버리지 말고
               <br />
-              {sofaWord} 출장수리
+              집에서 고치세요
             </p>
-          </div>
-
-          <div className={h.art}>
-            <Image
-              src="/images/sofa/hero-exploded.jpg"
-              alt="소파 내부 구조: 등받이·방석 쿠션, 폼, 스프링, 원목 프레임"
-              width={1168}
-              height={880}
-              priority
-              sizes="(min-width: 900px) 600px, 100vw"
-            />
-          </div>
-
-          <div className={h.contact}>
-            <p className={h.contactLabel}>
-              <PhoneBadge />
-              지금 바로 상담하세요!
-            </p>
-            <div className={h.contactRow}>
-              <a href={PHONE} className={h.phone} data-cta="sofa_phone_hero">
-                1688-2957
-              </a>
-              <a href={REQUEST_URL} className={`${s.btnKakao} ${h.kakao}`} data-cta="sofa_request_hero">
+            <dl className={h.facts}>
+              <div>
+                <dt>무상 A/S</dt>
+                <dd>3년</dd>
+              </div>
+              <div>
+                <dt>현장 작업</dt>
+                <dd>1~2시간</dd>
+              </div>
+              <div>
+                <dt>왕복 운반비</dt>
+                <dd>없음</dd>
+              </div>
+            </dl>
+            <div className={h.cta}>
+              <a href={REQUEST_URL} className={h.kakao} data-cta="sofa_request_hero">
                 <KakaoIcon />
                 {KAKAO_CTA_LABEL}
               </a>
+              <a href={PHONE} className={h.phone} data-cta="sofa_phone_hero">
+                전화 문의<span className={h.number}>1688-2957</span>
+              </a>
             </div>
+            <p className={h.after}>{sofaWord} 사진과 지역만 보내주세요</p>
           </div>
         </div>
-      </Scrub>
-      <LandingSections sections={[["guide-cases", "시공 사례"], ["guide-budget", "예상 비용"], ["guide-faq", "자주 묻는 질문"]]} />
+      </section>
+      <LandingSections sections={[["guide-cases", "시공 사례"], ["guide-budget", "비용과 A/S"], ["guide-faq", "자주 묻는 질문"]]} />
+
+      {/* 1-0. 첫 화면 바로 아래 전후 사례 두 건 (2026-12-22) */}
+      <section data-service-section="cases" id="sofa-top-cases" className={h.cases}>
+        <div className={s.wrap}>
+          <h2 className={h.casesTitle}>
+            꺼진 {sofaWord},
+            <br />
+            이렇게 고쳤습니다
+          </h2>
+          <div className={h.caseList}>
+            {TOP_CASES.map((top) => {
+              const item = cases.find((entry) => entry.id === top.id);
+              if (!item) return null;
+              return (
+                <Link key={top.id} href={`/cases/${top.id}`} className={h.case}>
+                  <SofaPair before={item.beforeImg} after={item.afterImg} place={top.place} sizes="(min-width: 900px) 290px, 50vw" />
+                  <span className={h.caseText}>
+                    <b>{top.title}</b>
+                    {top.work}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
       {/* 1-1. 형제 대표 카드 + 공동대표 고현호 편지 (2026-12-16, 문짝·상부장 페이지와 같은 틀) */}
       <section data-service-section="founder" id="sofa-founder" className={s.founderSection}>
@@ -536,27 +558,12 @@ export default function SofaCushionLanding({ keyword }: Props) {
                   className={s.title}
                   lines={["먼저, 비슷한 소파의", "복원 과정을 보세요"]}
                 />
-                <InView className={s.sameSofa}>
-                  <strong className={s.fade}>같은 소파입니다.</strong>
-                  <span className={s.fade} style={{ transitionDelay: "0.1s" }}>교체 없이 복원만 했습니다</span>
-                </InView>
                 <p className={s.note}>
                   복원 전후의 모습입니다. 가능한 개선 범위는 소파의 구조와 손상 상태에 따라 달라집니다.
                 </p>
               </div>
             </div>
-            <InView className={s.compare} threshold={0.15}>
-              <div className={`${s.clip} ${s.compareItem}`}>
-                <Image src="/images/sofa/before-after-1.jpg" alt="복원 전 꺼진 소파" fill className="object-cover" sizes="(min-width: 1200px) 580px, 50vw" />
-                <span className={s.compareTag}>BEFORE</span>
-              </div>
-              <div className={`${s.clip} ${s.compareItem}`}>
-                <Image src="/images/sofa/before-after-2.jpg" alt="복원 후 소파" fill className="object-cover" sizes="(min-width: 1200px) 580px, 50vw" />
-                <span className={s.compareTag} data-after>AFTER</span>
-              </div>
-            </InView>
-
-            <div className={s.works}>
+            <div className={s.works} style={{ marginTop: "clamp(28px, 5vw, 64px)" }}>
               {FEATURED_CASES.map((proof, idx) => {
                 const item = cases.find((entry) => entry.id === proof.id);
                 if (!item) return null;
@@ -670,7 +677,7 @@ export default function SofaCushionLanding({ keyword }: Props) {
               </InView>
             </div>
             <p className={`${s.note} ${s.afterCard}`}>
-              작업 소요시간은 내부 상태와 필요한 작업 범위를 확인한 뒤 상담합니다.
+              현장 작업은 보통 1~2시간 걸리고, 내부 상태와 필요한 작업 범위에 따라 달라질 수 있습니다.
               방문 날짜는 지역과 예약 상황에 맞춰 별도로 상담합니다.
             </p>
             <InView className={`${s.glass} ${s.ctaCard}`} threshold={0.3}>
@@ -726,10 +733,10 @@ export default function SofaCushionLanding({ keyword }: Props) {
                   <ul>
                     <li>안내받은 금액의 자재·공임·출장비 포함 여부</li>
                     <li>현장 확인 후 작업 범위가 달라질 수 있는 부분</li>
-                    <li>A/S 대상 부위·기간·처리 방법</li>
+                    <li>3년 무상 A/S의 대상 부위와 처리 방법</li>
                   </ul>
                   <p className={s.note}>
-                    시공한 부위에 문제가 생기면 사진과 증상을 보내주세요. 작업 내용을 기준으로 상담합니다.
+                    소파 꺼짐 수리는 3년 무상 A/S를 해 드립니다. 시공한 부위에 문제가 생기면 사진과 증상을 보내주세요.
                   </p>
                 </div>
               </InView>
