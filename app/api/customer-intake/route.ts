@@ -1,10 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
+import { after, type NextRequest } from "next/server";
 import { MAX_INTAKE_PHOTOS, MAX_PHOTO_BYTES, MAX_THUMB_BYTES } from "@/lib/intake-photos";
 import { addressIssue } from "@/lib/intake-address";
+import { recordGoal } from "@/lib/funnel-record";
 
 const bodyLimit = 3_900_000;
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     return new Response(null, { status: 415 });
   if (Number(request.headers.get("content-length")) > bodyLimit)
@@ -37,6 +39,7 @@ export async function POST(request: Request) {
       ...(structured ? { p_detail: input.addressDetail, p_address_mode: input.addressMode } : {}),
     });
     if (error) return new Response(null, { status: error.code.startsWith("22") ? 400 : 503 });
+    after(() => recordGoal(request, "intake", "/request"));
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return new Response(null, { status: error instanceof SyntaxError ? 400 : 503 });

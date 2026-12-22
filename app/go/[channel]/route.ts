@@ -6,6 +6,8 @@ import {
   PHONE_HREF,
   decodeAttributionCookie,
 } from "@/lib/attribution";
+import { isVisitorId, VISITOR_COOKIE_NAME } from "@/lib/funnel";
+import { recordGoal } from "@/lib/funnel-record";
 import { INTERNAL_COOKIE_NAME } from "@/lib/internal-traffic";
 import { SITE_URL } from "@/lib/landing-seo";
 
@@ -80,6 +82,15 @@ export async function GET(
         // 기록이 실패해도 손님은 그대로 카톡·전화로 넘어간다
       }),
     );
+  }
+
+  // 관리자 '유입 흐름' 기록. 브라우저가 보낸 신호가 화면이 넘어가며 끊길 수 있어 서버도 남긴다.
+  // 하루·기기당 한 줄이라 둘 다 남아도 한 명이다. 방문 기록이 없는 요청(로봇 등)은 전자책 PDF 버튼만 센다.
+  const fromPdf = /_pdf$/.test(cta);
+  if (fromPdf || isVisitorId(request.cookies.get(VISITOR_COOKIE_NAME)?.value)) {
+    const goal = safeChannel === "phone" ? "phone" : "kakao";
+    const page = fromPdf ? "/ebooks" : cameFromSitePage(request) ? new URL(request.headers.get("referer")!).pathname : "/";
+    after(() => recordGoal(request, goal, page));
   }
 
   const destination =

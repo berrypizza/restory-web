@@ -22,6 +22,9 @@ import ListTab from "./tabs/ListTab";
 import s from "./workspace.module.css";
 
 const IntakeDesk = loadComponent(() => import("./intake/IntakeDesk"));
+const FunnelDesk = loadComponent(() => import("./funnel/FunnelDesk"), {
+  loading: () => <p role="status" className={s.loading}>유입 흐름을 여는 중…</p>,
+});
 const StatsTab = loadComponent(() => import("./tabs/StatsTab"), {
   loading: () => <p role="status" className={s.loading}>집계를 불러오는 중…</p>,
 });
@@ -62,8 +65,10 @@ export default function AdminWorkspace({ user, isAdmin, onLogout }: { user: Tech
     ? requestedTab : undefined;
   const destinationId = reportView ? "stats" : queue ? "jobs" : requestedTab;
   const destination = destinations.find(item => item.id === destinationId) ?? destinations[0];
-  const tab = isAdmin && requestedTab === "intake" ? "intake" : destination.id;
-  const title = tab === "intake" ? "고객 접수함" : tab === "stats" && !isAdmin ? "내 실적" : destination.label;
+  const tab = isAdmin && (requestedTab === "intake" || requestedTab === "funnel") ? requestedTab : destination.id;
+  // 접수함과 유입 흐름은 작업 일정을 기다리지 않고 따로 불러온다
+  const ownData = tab === "intake" || tab === "funnel";
+  const title = tab === "intake" ? "고객 접수함" : tab === "funnel" ? "유입 흐름" : tab === "stats" && !isAdmin ? "내 실적" : destination.label;
   const roleFilter = isAdmin ? "전체" : user;
   const [techFilter, setTechFilter] = useState<Tech | "전체">(roleFilter);
   const [calTechFilter, setCalTechFilter] = useState<Tech | "전체">(roleFilter);
@@ -307,13 +312,14 @@ export default function AdminWorkspace({ user, isAdmin, onLogout }: { user: Tech
                   <AdminIcon name="search" size={18} /><span>작업 검색</span>
                 </button>
               )}
-              {tab !== "stats" && tab !== "intake" && isAdmin && <button type="button" className={s.primary} onClick={openNew}><AdminIcon name="plus" size={18} />일정 등록</button>}
+              {tab !== "stats" && !ownData && isAdmin && <button type="button" className={s.primary} onClick={openNew}><AdminIcon name="plus" size={18} />일정 등록</button>}
             </div>
           </header>
 
           {tab === "home" && isAdmin && <IntakeHomeCard />}
           {tab === "intake" && <IntakeDesk onView={showScheduledIntake} />}
-          {tab !== "intake" && loadError && (
+          {tab === "funnel" && <FunnelDesk jobs={hasData ? jobs : null} />}
+          {!ownData && loadError && (
             <div className={s.error} role="alert">
               <div>
                 <strong>일정을 불러오지 못했어요</strong>
@@ -328,7 +334,7 @@ export default function AdminWorkspace({ user, isAdmin, onLogout }: { user: Tech
               </button>
             </div>
           )}
-          {tab !== "intake" && !hasData && !loadError && (
+          {!ownData && !hasData && !loadError && (
             <p role="status" className={s.loading}>
               일정을 불러오는 중…
             </p>

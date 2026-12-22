@@ -26,6 +26,15 @@ export function applyInternalFlagFromUrl(search: string) {
   }
 }
 
+/** 직원이 관리자 화면에 로그인한 브라우저를 '내부'로 표시한다. ?internal=0 으로 지울 수 있다. */
+export function markInternalBrowser() {
+  try {
+    if (localStorage.getItem(INTERNAL_STORAGE_KEY) !== "1") applyInternalFlagFromUrl("?internal=1");
+  } catch {
+    // 저장소를 막아 둔 브라우저에서는 그냥 넘어간다
+  }
+}
+
 /** 내부로 표시된 브라우저이거나, 자동화 도구(Playwright 등)가 띄운 브라우저인지 */
 export function isInternalBrowser() {
   if (typeof window === "undefined") return false;

@@ -11,6 +11,8 @@ import {
   encodeAttributionCookie,
   hasAttributionParams,
 } from "@/lib/attribution";
+import { isCountedPath } from "@/lib/funnel";
+import { sendFlow } from "@/lib/funnel-client";
 
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
@@ -49,6 +51,11 @@ export default function AttributionTracker() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
+  // 관리자 '유입 흐름' 화면용 방문 기록. 사이트를 새로 열 때 한 번만 보낸다 (안에서 옮겨 다닌 건 세지 않는다)
+  useEffect(() => {
+    if (isCountedPath(window.location.pathname)) sendFlow();
+  }, []);
+
   useEffect(() => {
     const params = new URLSearchParams(searchParams.toString());
     const shouldCapture = hasAttributionParams(params);
@@ -75,10 +82,12 @@ export default function AttributionTracker() {
 
       if (href.startsWith("/go/kakao") || href.includes("pf.kakao.com")) {
         track("contact_click", eventData("kakao", cta));
+        sendFlow("kakao");
       }
 
       if (href.startsWith("/go/phone") || href.startsWith("tel:")) {
         track("contact_click", eventData("phone", cta));
+        sendFlow("phone");
       }
 
       // 무료 전자책 내려받기 (2026-12-16, 상부장 처짐 페이지)
@@ -89,6 +98,7 @@ export default function AttributionTracker() {
       // 자체 사진 접수 양식으로 가는 클릭도 상담 시작으로 집계
       if (link && link.origin === window.location.origin && /^\/request\/?$/.test(link.pathname)) {
         track("contact_click", eventData("request", cta));
+        sendFlow("request");
       }
     };
 

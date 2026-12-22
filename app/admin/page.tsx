@@ -6,6 +6,7 @@ import AdminLogin from "./components/AdminLogin";
 import { useIntakeStaff } from "./hooks/useIntakeStaff";
 import { getSupabase } from "./lib/utils";
 import { LEGACY_TECHS, type Tech } from "./lib/constants";
+import { markInternalBrowser } from "@/lib/internal-traffic";
 import s from "./workspace.module.css";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,10 @@ export default function AdminDashboard() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
+  // 직원 기기로 손님 사이트를 열어 본 건 방문·상담 숫자에서 뺀다
+  useEffect(() => {
+    if (staff.status === "staff") markInternalBrowser();
+  }, [staff.status]);
   function login(name: Tech) {
     try {
       localStorage.setItem("restory_admin_expiry", String(Date.now() + 86_400_000));

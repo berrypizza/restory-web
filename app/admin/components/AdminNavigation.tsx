@@ -13,7 +13,7 @@ export const destinations = [
   { id: "jobs", label: "작업 목록", short: "작업", icon: "list" },
   { id: "stats", label: "월간 집계", short: "집계", icon: "chart" },
 ] as const;
-export type Destination = (typeof destinations)[number]["id"] | "intake";
+export type Destination = (typeof destinations)[number]["id"] | "intake" | "funnel";
 
 export function AdminBrand() {
   return (
@@ -74,6 +74,7 @@ export default function AdminNavigation({
       <div className={s.navGroup}>
         <p>운영 관리</p>
         {destinations.filter(item => item.id === "stats").map(item => navLink(item))}
+        {isAdmin && <a href="#funnel" aria-current={active === "funnel" ? "page" : undefined} onClick={closeMenu}><AdminIcon name="stats" />유입 흐름</a>}
         {isAdmin && (
           <Link href="/admin/consultations" onClick={closeMenu}>
             <AdminIcon name="review" />
@@ -120,6 +121,7 @@ export default function AdminNavigation({
           type="button"
           aria-haspopup="dialog"
           aria-label="메뉴 더 보기"
+          data-active={active === "funnel" || undefined}
           onClick={() => menu.current?.showModal()}
         >
           <AdminIcon name="more" />더 보기
