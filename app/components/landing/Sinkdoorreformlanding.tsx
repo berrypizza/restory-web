@@ -509,9 +509,9 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl, ad }: Pro
         </div>
 
         <div id="sink-door-detail" className={activeTab === "detail" ? "block" : "hidden"}>
-          {/* 2026-12-24: 첫 화면 바로 아래에 시공 영상부터. 광고 랜딩은 광고 성과를 재는 동안 순서를 그대로 둔다 */}
-          {ad ? brothers : work}
-          {ad ? work : brothers}
+          {/* 2026-12-24: 첫 화면 바로 아래에 시공 영상부터 (광고 랜딩도 같은 순서) */}
+          {work}
+          {brothers}
 
           {/* 거대한 회색 영문 */}
           <Scrub className={`${s.marquee} ${s.marqueeBlue} ${bandSerif.variable}`} aria-hidden="true">

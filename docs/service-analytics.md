@@ -57,7 +57,8 @@ https://analytics.google.com/analytics/web/#/analysis/a294642617p417800664/edit/
 
 - `/` → `home`: hero → services → cases → photo_guide → articles → reviews → video → events → contact (2026-12-24부터 기록)
 - `/kitchen/sink-door` → `sink-door`: hero → cases → colors → founder → ebook → budget → photo_guide → timeline → materials → warranty → video → faq → contact → reviews
-  - 광고 랜딩(`/landing/sink-door-swollen`, `/landing/sink-door-kitchen`)은 hero 다음이 founder → ebook → cases → colors 순서다.
+  - 광고 랜딩은 hero 다음에 한 구간이 더 있고(`/landing/sink-door-swollen`은 problems, `/landing/sink-door-kitchen`은 service_overview), 그 뒤는 위와 같다. 2026-12-23까지는 founder → ebook → cases → colors 순서였다.
+  - `/landing/sink-door-kitchen`은 2026-12-24부터 릴스 광고 전용이다. service_keyword는 `meta_daily_kitchen` → `meta_reel_install`, 첫 화면 버튼은 `sink_door_kitchen_ad_hero` → `sink_door_reel_ad_hero`로 바뀌어 앞뒤 상담을 나눠 볼 수 있다.
 - `/repair/sangbujang` → `sangbujang`: hero → cases → founder → ebook → video → count → scope → warranty → photo_guide → faq → contact
 - `/repair/habujang` → `habujang`: hero → cases → scope → budget → photo_guide → faq → contact
 - `/repair/sink-top-crack` → `sink-top-crack`: hero → budget → cases → scope → warranty → photo_guide → faq → contact

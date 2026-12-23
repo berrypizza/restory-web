@@ -159,7 +159,7 @@ const NAMED: Record<string, [PageGroup, string]> = {
   "/request": ["home", "사진 접수 양식"],
   "/ebooks": ["home", "전자책 PDF"],
   "/landing/sink-door-swollen": ["door", "물먹은 문짝 (광고용)"],
-  "/landing/sink-door-kitchen": ["door", "매일 보는 주방 (광고용)"],
+  "/landing/sink-door-kitchen": ["door", "주방 문짝 (릴스 광고)"],
   "/kitchen": ["door", "주방 전체"],
   "/kitchen/sink-door": ["door", "싱크대 문짝 교체"],
   "/kitchen/fridge-cabinet": ["door", "냉장고장"],
