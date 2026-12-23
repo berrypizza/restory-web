@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import AttributionTracker from "@/app/components/AttributionTracker";
 import ServiceAnalytics from "@/app/components/ServiceAnalytics";
+import KakaoAppOpener from "@/app/components/KakaoAppOpener";
 import Navbar from "@/app/components/Navbar";
 import YoutubeProblemFinder from "@/app/components/YoutubeProblemFinder";
 import s from "./customer.module.css";
@@ -31,6 +32,7 @@ export default function LayoutBody({
             <AttributionTracker />
             <ServiceAnalytics />
           </Suspense>
+          <KakaoAppOpener />
         </>
       )}
       {!isAdmin && !isAcademy && !isIntake && !hasOwnNavbar && <Navbar />}
