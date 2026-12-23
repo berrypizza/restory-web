@@ -4,14 +4,13 @@ import Link from "next/link";
 import { cases } from "@/lib/case-data";
 import { events } from "@/lib/event-data";
 import { tips } from "@/lib/tips";
-import { businessLines } from "@/lib/site-config";
-import { fieldInfo } from "@/lib/public-navigation";
-import { buildTrackedContactPath, KAKAO_CTA_LABEL } from "@/lib/attribution";
-import KakaoIcon from "@/app/components/KakaoIcon";
+import { buildTrackedContactPath } from "@/lib/attribution";
 import CaseCard from "./cases/CaseCard";
 import BottomCTA from "./components/BottomCTA";
+import HomeHero from "./components/home/HomeHero";
+import h from "./components/home/HomeHero.module.css";
 import { Scrub, InView, RiseLines, RollText } from "./components/landing/premium/Motion";
-import { Arrow, Mascot, TitleCard, PhotoCtaCard, YouTubeFacade } from "./components/landing/premium/Blocks";
+import { Arrow, TitleCard, PhotoCtaCard, YouTubeFacade } from "./components/landing/premium/Blocks";
 import { display } from "./components/landing/premium/fonts";
 import p from "./components/landing/premium/premium.module.css";
 
@@ -43,48 +42,8 @@ export default function MainPage() {
 
   return (
     <main data-service-id="home" className={`${p.page} ${display.variable}`}>
-      {/* 1. HERO — 밝은 주방 사진 위 반투명 안개, 흐린 빛 구체, 텍스처가 채워진 대형 제목 */}
-      <Scrub as="section" data-service-section="hero" data-premium-hero className={p.hero}>
-        <div className={p.heroBg}>
-          <Image src="/images/door/hero-kitchen-studio.jpg" alt="" fill priority className="object-cover" sizes="100vw" />
-        </div>
-        <span className={`${p.orb} ${p.orbA}`} aria-hidden="true" />
-        <span className={`${p.orb} ${p.orbB}`} aria-hidden="true" />
-        <span className={`${p.orb} ${p.orbC}`} aria-hidden="true" />
-        <span className={p.grain} aria-hidden="true" />
-        {/* 다른 랜딩의 경로 표시 자리만큼 떠 있는 내비 아래로 비움 */}
-        <div className={p.heroTrail} aria-hidden="true" />
-        <p className={p.heroGhost} aria-hidden="true">
-          RE&apos;STORY FURNITURE REPAIR
-        </p>
-
-        <div className={`${p.wrap} ${p.heroInner}`}>
-          <p className={`${p.heroEyebrow} ${p.heroFade}`}>서울 · 경기 · 인천 출장 수리</p>
-          <RiseLines onLoad as="h1" className={p.heroTitle} lines={["우리 집 가구,", "다시 쓸 수 있을까요?"]} />
-          <p className={`${p.heroEn} ${p.heroFade}`} style={{ animationDelay: "0.25s" }}>
-            Repair before you replace.
-          </p>
-
-          <div className={`${p.heroGlass} ${p.heroFade}`} style={{ animationDelay: "0.35s" }}>
-            <p className={p.heroSub}>싱크대부터 오래 앉은 소파까지. 가구 사진을 보내주시면 수리 방법과 예상 비용을 안내해요.</p>
-            <div className={p.btnRow}>
-              <a href={buildTrackedContactPath("kakao", "hero")} className={p.btnKakao} data-cta="hero_kakao">
-                <KakaoIcon />
-                {KAKAO_CTA_LABEL}
-              </a>
-            </div>
-            <p className={p.heroHint}>
-              <a href="#services">수리 분야 보기</a> ·{" "}
-              <a href={buildTrackedContactPath("phone", "hero")} data-cta="hero_phone">
-                전화 문의 1688-2957
-              </a>
-            </p>
-          </div>
-        </div>
-        <div className={p.scrollCue} aria-hidden="true">
-          SCROLL <span />
-        </div>
-      </Scrub>
+      {/* 1. 첫 화면: 고칠 곳 고르기 + 카톡 · 전화 (2026-12-24) */}
+      <HomeHero />
 
       {/* ── 이하 본문: 뒤에 흐린 빛 구체가 떠다니고, 내용은 반투명 유리 카드 위에 ── */}
       <Scrub className={p.glassZone}>
@@ -97,51 +56,6 @@ export default function MainPage() {
           </div>
         </div>
 
-        {/* 2. 수리 분야 — 캐릭터 #1 */}
-        <section id="services" data-service-section="services" className={p.section}>
-          <div className={p.wrap}>
-            <div className={p.split}>
-              <div className={p.stickyCol}>
-                <TitleCard kicker="수리 분야" title="Services" as="p" />
-                <Mascot
-                  src="/images/door/mascot-diagnose.png"
-                  alt="싱크대 문짝의 경첩을 살펴보는 리스토리 기사 캐릭터"
-                  width={1168}
-                  height={880}
-                  className={p.mascotDiagnose}
-                  bubble="어디가 불편하세요?"
-                />
-              </div>
-              <div className={p.glass}>
-                <RiseLines as="h2" className={p.title} lines={["어디를", "수리할까요?"]} />
-                <p className={p.body}>새로 사기 전에, 고쳐서 다시 쓸 수 있는지 먼저 확인하세요. 분야를 고르면 수리 방법과 실제 사례를 볼 수 있어요.</p>
-              </div>
-            </div>
-            <div className={`${p.works} ${p.works4}`}>
-              {businessLines.map((line, idx) => {
-                const field = fieldInfo[line.id];
-                return (
-                  <InView key={line.id} threshold={0.2}>
-                    <Link href={line.href} className={`${p.work} ${p.glass} ${p.workGlass} ${p.fade}`} style={{ transitionDelay: `${idx * 0.08}s` }}>
-                      <div className={p.workImg}>
-                        <Image src={field.image} alt="" fill className="object-cover" sizes="(min-width: 900px) 280px, 46vw" style={{ objectPosition: field.position }} />
-                      </div>
-                      <div className={p.workMeta}>
-                        <h3 className={p.workTitle}>{field.label}</h3>
-                        <p className={p.workSummary}>{field.detail}</p>
-                        <span className={`${p.arrowLink} ${p.workMore}`}>
-                          <RollText text="VIEW" />
-                          <Arrow />
-                        </span>
-                      </div>
-                    </Link>
-                  </InView>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
         {/* 거대한 회색 영문 */}
         <Scrub className={p.marquee} aria-hidden="true">
           <span className={p.marqueeLine}>Repair before</span>
@@ -149,7 +63,7 @@ export default function MainPage() {
         </Scrub>
 
         {/* 3. 실제 수리 현장 — 전후 비교 + 사례 */}
-        <section data-service-section="cases" className={p.section}>
+        <section data-service-section="cases" className={`${p.section} ${h.next}`}>
           <div className={p.wrap}>
             <div className={p.split}>
               <TitleCard kicker="실제 수리 현장" title="Before / After" as="p" />

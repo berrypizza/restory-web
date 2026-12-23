@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 
@@ -32,6 +32,19 @@ test("canonical names are allowlisted and no query or hash is retained", () => {
   assert.equal(logic.sectionId("customer name"), null);
   assert.equal(logic.cleanPagePath("/kitchen/sink-door?phone=01012345678#name"), "/kitchen/sink-door");
   assert.equal(logic.cleanPagePath("/kitchen/" + encodeURIComponent("서울-싱크대-문짝-교체")), "/kitchen/서울-싱크대-문짝-교체");
+});
+
+// 2026-12-16에 새로 넣은 칸(대표 카드 · 전자책 · 누적 시공)이 허용 목록에 없어 일주일 넘게 기록되지 않았다
+test("every section on the measured pages is on the allowlist, so a new one cannot go unrecorded", () => {
+  const files = ["app/page.tsx"];
+  const walk = dir => { for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) walk(`${dir}/${entry.name}`); else if (entry.name.endsWith(".tsx")) files.push(`${dir}/${entry.name}`);
+  } };
+  walk("app/components/landing"); walk("app/components/home");
+  const names = files.flatMap(file => [...readFileSync(file, "utf8").matchAll(/data-service-section"?\s*[=:]\s*\{?"([^"]+)"/g)].map(m => [file, m[1]]));
+  assert.ok(names.length > 60);
+  assert.deepEqual(names.filter(([, name]) => logic.sectionId(name) === null), []);
+  assert.equal(logic.serviceId("home"), "home");
 });
 
 test("production, QA, local and preview are distinct", () => {

@@ -1,0 +1,208 @@
+/* 홈 첫 화면 (2026-12-24): 제목 → 고칠 곳 고르기 → 카톡 · 전화. 폰 한 화면에 다 들어온다 */
+
+.hero {
+  position: relative;
+  background: #fff;
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "copy" "pick" "talk";
+  padding-top: 14px;
+  padding-bottom: 20px;
+}
+
+.copy {
+  grid-area: copy;
+  min-width: 0;
+}
+
+.pick {
+  grid-area: pick;
+  min-width: 0;
+  margin-top: 18px;
+  scroll-margin-top: 80px;
+}
+
+.talk {
+  grid-area: talk;
+  min-width: 0;
+  margin-top: 14px;
+}
+
+.pickTitle {
+  margin: 0 0 10px;
+  color: #191f28;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: -0.03em;
+}
+
+/* ── 사진 칸 ── */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #f6f7f9;
+  color: #191f28;
+  text-decoration: none;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.card:hover {
+  background: #eef1f5;
+}
+
+.card:active {
+  transform: scale(0.98);
+}
+
+.photo {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #e8ecf2;
+}
+
+.photo img {
+  object-fit: cover;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* ── 나머지 수리 ── */
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+
+.more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: #f2f4f6;
+  color: #4e5968;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.more a:hover {
+  background: #e5e8eb;
+}
+
+/* ── 카톡 · 전화 나란히 ── */
+.buttons {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 8px;
+}
+
+.buttons a {
+  min-width: 0;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.buttons a:last-child {
+  font-size: 16px;
+}
+
+.talkNote {
+  margin: 10px 0 0;
+  color: #6b7684;
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: -0.02em;
+}
+
+.wideOnly {
+  display: none;
+}
+
+/* 폰: 바로 다음 칸의 머리가 첫 화면 끝에 살짝 보여, 아래에 더 있다는 걸 알 수 있게 */
+@media (max-width: 767px) {
+  /* 공용 스타일의 '첫 섹션 위 여백'보다 우선하도록 겹쳐 씀 */
+  main .next.next.next {
+    padding-top: 16px;
+  }
+
+  main .next [data-inview] > p {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── 넓은 화면: 글 왼쪽 · 고르기 오른쪽 ── */
+@media (min-width: 1024px) {
+  .inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 580px);
+    grid-template-rows: 1fr auto auto 1fr;
+    grid-template-areas: ". pick" "copy pick" "talk pick" ". pick";
+    column-gap: 64px;
+    padding-top: 56px;
+    padding-bottom: 64px;
+  }
+
+  .title.title {
+    font-size: clamp(38px, 3.4vw, 48px);
+  }
+
+  .wideOnly {
+    display: block;
+  }
+
+  .pick {
+    margin-top: 0;
+  }
+
+  .pickTitle {
+    margin-bottom: 16px;
+    font-size: 24px;
+  }
+
+  .tiles {
+    gap: 14px;
+  }
+
+  .label {
+    min-height: 50px;
+    font-size: 17px;
+  }
+
+  .talk {
+    max-width: 440px;
+    margin-top: 28px;
+  }
+
+  .talkNote {
+    margin-top: 16px;
+    font-size: 16px;
+  }
+}

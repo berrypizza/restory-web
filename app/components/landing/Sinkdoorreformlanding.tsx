@@ -246,6 +246,164 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl, ad }: Pro
     }, 0);
   };
 
+  // 편지가 "아래 전자책"을 가리키므로 대표 카드 · 편지 · 전자책은 늘 붙어 다닌다
+  const brothers = (
+    <>
+      {/* 1-1. 형제 대표 카드 + 공동대표 고현호 편지 (2026-12-16, 사용자 글 그대로 · 맞춤법·띄어쓰기만 손봄) */}
+      <section data-service-section="founder" id="sink-door-founder" className={s.founderSection}>
+        <div className={`${s.wrap} ${s.founderSplit}`}>
+          <div className={s.founderCards}>
+            <FounderCard
+              role="리스토리 스튜디오 대표"
+              name="고관호"
+              src="/gisal-assets/restory-field-cutout-v2.png"
+              width={1600}
+              height={1589}
+            />
+            <FounderCard
+              role="리스토리 스튜디오 공동대표"
+              name="고현호"
+              src="/gisal-assets/restory-second-cutout-v2.png"
+              width={1060}
+              height={1484}
+            />
+          </div>
+          <div className={s.founderLetter}>
+            <p className={s.founderGreeting}>안녕하세요. 리스토리를 친형이랑 운영하고 있는 고현호입니다.</p>
+            <p>어머니가 돌아가시고 나서 두 형제가 정말 열심히 가구 리폼 수리 사업을 일궈 왔습니다.</p>
+            <p>일을 하다 보니 인테리어업에 정보 불균형이 있다는 것을 깨달았습니다.</p>
+            <p>어디에 물어볼 곳도 없고, 견적도 어떻게 산출하는 건지에 대한 것도 모르시는 분들이 많았습니다.</p>
+            <p>보통 아파트 평당으로 두루뭉술하게 견적을 내시는 업자분들이 많았습니다.</p>
+            <p>
+              저희는 <span className={s.mark}>문짝 개수, 자재 개수로 견적</span>을 내고 있습니다.
+              <br />
+              형은 그냥 평당으로 편하게 가자고 했지만, 제 고집으로 이렇게 운영하고 있습니다.
+            </p>
+            <p>많은 분들이 더 쉽게 인테리어를 할 수 있도록 아래 전자책도 준비해 놓았습니다.</p>
+            <p className={s.founderPromise}>
+              <span className={s.mark}>뒤통수 당하지 않고, 합리적인 리폼이 기준이 되는 세상을 만들기 위해 열심히 하겠습니다!!</span>
+            </p>
+            <p className={s.founderSign}>고현호 드림</p>
+          </div>
+        </div>
+      </section>
+
+      {/* 1-2. 무료 전자책: 편지의 "아래 전자책" (입체 책 표지 + 한 문장 + 내려받기) */}
+      <section data-service-section="ebook" id="sink-door-ebook" className={s.ebookSection}>
+        <div className={s.wrap}>
+          <div className={s.ebookCard}>
+            <a
+              href={DOOR_EBOOK_URL}
+              download={DOOR_EBOOK_FILE_NAME}
+              className={s.ebookCover}
+              data-cta="door_ebook_cover"
+              aria-label="전자책 표지 눌러서 내려받기"
+            >
+              <span className={s.ebookBook}>
+                <span className={s.ebookBack} aria-hidden="true" />
+                <span className={s.ebookPages} aria-hidden="true" />
+                <span className={s.ebookFront}>
+                  <Image
+                    src="/images/premium/ebook/door-ebook-cover.jpg"
+                    alt="전자책 표지: 싱크대 문짝 자재와 용어, 그리고 견적 보는 법 · 리스토리 스튜디오 공동대표 고현호"
+                    width={634}
+                    height={900}
+                    sizes="(min-width: 900px) 260px, 44vw"
+                  />
+                </span>
+              </span>
+            </a>
+            <div className={s.ebookBody}>
+              <p className={s.ebookEyebrow}>무료 전자책 · PDF 19쪽</p>
+              <h2 className={s.ebookTitle}>
+                싱크대 문짝 자재와 용어,
+                <br />
+                <span className={s.mark}>그리고 견적 보는 법</span>
+              </h2>
+              <p className={s.ebookLead}>훑어보시면, 견적서에 적힌 말이 무슨 뜻인지 다 보이실 겁니다!</p>
+              <a href={DOOR_EBOOK_URL} download={DOOR_EBOOK_FILE_NAME} className={s.ebookBtn} data-cta="door_ebook_download">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path
+                    d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                전자책 무료로 받기
+              </a>
+              <p className={s.ebookNote}>PDF 2.4MB · 누르면 바로 내려받아요</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+
+  // 색상 샘플은 시공 영상 바로 밑 (2026-12-16)
+  const work = (
+    <>
+      {/* 2. 실제 시공 영상 (2026-12-16: 전후 사례 2개 빼고 상부장 페이지처럼 보이면 소리 끈 채 자동 재생) */}
+      <section data-service-section="cases" id="sink-door-cases" className={`${s.section} ${s.videoLead}`}>
+        <div className={s.wrap}>
+          <h2 className={`${s.kicker} ${s.kickerLg}`}><span className={s.mark}>{region ? `${region} 싱크대 문짝 교체 실제 사례` : "실제 시공 사례"}</span></h2>
+          <div className={`${s.glass} ${s.videoCard}`}>
+            <YouTubeEmbed videoId={REAL_VIDEO_ID} title="리스토리 스튜디오 싱크대 문짝 교체 시공 영상" />
+          </div>
+        </div>
+      </section>
+
+      {/* 2-1. 색상 샘플 (2026-12-16: 영상 바로 밑으로 올림) */}
+      <section data-service-section="colors" id="sink-door-colors" className={s.section}>
+        <div className={`${s.wrap} ${s.split}`}>
+          <div className={s.stickyCol}>
+            <TitleCard kicker="색상 샘플" title="Color Samples" />
+          </div>
+          <div className={s.glass}>
+            <header>
+              <RiseLines className={s.title} lines={["국산 E0 등급"]} />
+              <p className="mt-1 text-sm text-neutral-600">친환경 소재</p>
+            </header>
+            <div className={s.colorPreview}>
+              <Image
+                src={selectedColor.image}
+                alt={`${selectedColor.name} 싱크대 문짝 색상 적용 미리보기`}
+                width={1084}
+                height={1451}
+                unoptimized
+                className="h-auto w-full"
+                sizes="(max-width: 768px) 100vw, 640px"
+              />
+            </div>
+            <div className={s.swatches}>
+              {COLOR_SAMPLE_PREVIEWS.map((sample) => (
+                <button
+                  key={sample.name}
+                  type="button"
+                  onClick={() => setSelectedColorName(sample.name)}
+                  aria-pressed={selectedColorName === sample.name}
+                  className={s.swatch}>
+                  <span
+                    className={s.swatchChip}
+                    style={{
+                      background: sample.swatchImage ? `${sample.color} url(${sample.swatchImage}) center / cover` : sample.color,
+                    }}
+                  />
+                  <span>{sample.name}</span>
+                </button>
+              ))}
+            </div>
+            <p className={s.note}>
+              사진과 화면 색상은 실제 샘플과 다를 수 있어 출장 방문 시 실물을 보고 선택하실 수 있습니다. 색상은 방문 실측 때 실물로 확인합니다. 먼저 사진 2장과 지역·교체 범위를 보내 예상 견적을 확인하세요.
+            </p>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+
   return (
     <main data-service-id="sink-door" data-service-keyword={keyword ?? ad?.keyword} className={`${s.page} ${display.variable}`}>
       <ServiceJsonLd
@@ -327,7 +485,7 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl, ad }: Pro
             onClick={() => {
               setActiveTab("detail");
               window.setTimeout(() => {
-                document.getElementById("sink-door-founder")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                document.getElementById("sink-door-detail")?.scrollIntoView({ behavior: "smooth", block: "start" });
               }, 0);
             }}
             aria-pressed={activeTab === "detail"}>
@@ -350,154 +508,10 @@ export default function SinkdoorReformLanding({ keyword, canonicalUrl, ad }: Pro
           </div>
         </div>
 
-        <div className={activeTab === "detail" ? "block" : "hidden"}>
-          {/* 1-1. 형제 대표 카드 + 공동대표 고현호 편지 (2026-12-16, 사용자 글 그대로 · 맞춤법·띄어쓰기만 손봄) */}
-          <section data-service-section="founder" id="sink-door-founder" className={s.founderSection}>
-            <div className={`${s.wrap} ${s.founderSplit}`}>
-              <div className={s.founderCards}>
-                <FounderCard
-                  role="리스토리 스튜디오 대표"
-                  name="고관호"
-                  src="/gisal-assets/restory-field-cutout-v2.png"
-                  width={1600}
-                  height={1589}
-                />
-                <FounderCard
-                  role="리스토리 스튜디오 공동대표"
-                  name="고현호"
-                  src="/gisal-assets/restory-second-cutout-v2.png"
-                  width={1060}
-                  height={1484}
-                />
-              </div>
-              <div className={s.founderLetter}>
-                <p className={s.founderGreeting}>안녕하세요. 리스토리를 친형이랑 운영하고 있는 고현호입니다.</p>
-                <p>어머니가 돌아가시고 나서 두 형제가 정말 열심히 가구 리폼 수리 사업을 일궈 왔습니다.</p>
-                <p>일을 하다 보니 인테리어업에 정보 불균형이 있다는 것을 깨달았습니다.</p>
-                <p>어디에 물어볼 곳도 없고, 견적도 어떻게 산출하는 건지에 대한 것도 모르시는 분들이 많았습니다.</p>
-                <p>보통 아파트 평당으로 두루뭉술하게 견적을 내시는 업자분들이 많았습니다.</p>
-                <p>
-                  저희는 <span className={s.mark}>문짝 개수, 자재 개수로 견적</span>을 내고 있습니다.
-                  <br />
-                  형은 그냥 평당으로 편하게 가자고 했지만, 제 고집으로 이렇게 운영하고 있습니다.
-                </p>
-                <p>많은 분들이 더 쉽게 인테리어를 할 수 있도록 아래 전자책도 준비해 놓았습니다.</p>
-                <p className={s.founderPromise}>
-                  <span className={s.mark}>뒤통수 당하지 않고, 합리적인 리폼이 기준이 되는 세상을 만들기 위해 열심히 하겠습니다!!</span>
-                </p>
-                <p className={s.founderSign}>고현호 드림</p>
-              </div>
-            </div>
-          </section>
-
-          {/* 1-2. 무료 전자책: 편지의 "아래 전자책" (입체 책 표지 + 한 문장 + 내려받기) */}
-          <section data-service-section="ebook" id="sink-door-ebook" className={s.ebookSection}>
-            <div className={s.wrap}>
-              <div className={s.ebookCard}>
-                <a
-                  href={DOOR_EBOOK_URL}
-                  download={DOOR_EBOOK_FILE_NAME}
-                  className={s.ebookCover}
-                  data-cta="door_ebook_cover"
-                  aria-label="전자책 표지 눌러서 내려받기"
-                >
-                  <span className={s.ebookBook}>
-                    <span className={s.ebookBack} aria-hidden="true" />
-                    <span className={s.ebookPages} aria-hidden="true" />
-                    <span className={s.ebookFront}>
-                      <Image
-                        src="/images/premium/ebook/door-ebook-cover.jpg"
-                        alt="전자책 표지: 싱크대 문짝 자재와 용어, 그리고 견적 보는 법 · 리스토리 스튜디오 공동대표 고현호"
-                        width={634}
-                        height={900}
-                        sizes="(min-width: 900px) 260px, 44vw"
-                      />
-                    </span>
-                  </span>
-                </a>
-                <div className={s.ebookBody}>
-                  <p className={s.ebookEyebrow}>무료 전자책 · PDF 19쪽</p>
-                  <h2 className={s.ebookTitle}>
-                    싱크대 문짝 자재와 용어,
-                    <br />
-                    <span className={s.mark}>그리고 견적 보는 법</span>
-                  </h2>
-                  <p className={s.ebookLead}>훑어보시면, 견적서에 적힌 말이 무슨 뜻인지 다 보이실 겁니다!</p>
-                  <a href={DOOR_EBOOK_URL} download={DOOR_EBOOK_FILE_NAME} className={s.ebookBtn} data-cta="door_ebook_download">
-                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                      <path
-                        d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                    전자책 무료로 받기
-                  </a>
-                  <p className={s.ebookNote}>PDF 2.4MB · 누르면 바로 내려받아요</p>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* 2. 실제 시공 영상 (2026-12-16: 전후 사례 2개 빼고 상부장 페이지처럼 보이면 소리 끈 채 자동 재생) */}
-          <section data-service-section="cases" id="sink-door-cases" className={`${s.section} ${s.videoLead}`}>
-            <div className={s.wrap}>
-              <h2 className={`${s.kicker} ${s.kickerLg}`}><span className={s.mark}>{region ? `${region} 싱크대 문짝 교체 실제 사례` : "실제 시공 사례"}</span></h2>
-              <div className={`${s.glass} ${s.videoCard}`}>
-                <YouTubeEmbed videoId={REAL_VIDEO_ID} title="리스토리 스튜디오 싱크대 문짝 교체 시공 영상" />
-              </div>
-            </div>
-          </section>
-
-          {/* 2-1. 색상 샘플 (2026-12-16: 영상 바로 밑으로 올림) */}
-          <section data-service-section="colors" id="sink-door-colors" className={s.section}>
-            <div className={`${s.wrap} ${s.split}`}>
-              <div className={s.stickyCol}>
-                <TitleCard kicker="색상 샘플" title="Color Samples" />
-              </div>
-              <div className={s.glass}>
-                <header>
-                  <RiseLines className={s.title} lines={["국산 E0 등급"]} />
-                  <p className="mt-1 text-sm text-neutral-600">친환경 소재</p>
-                </header>
-                <div className={s.colorPreview}>
-                  <Image
-                    src={selectedColor.image}
-                    alt={`${selectedColor.name} 싱크대 문짝 색상 적용 미리보기`}
-                    width={1084}
-                    height={1451}
-                    unoptimized
-                    className="h-auto w-full"
-                    sizes="(max-width: 768px) 100vw, 640px"
-                  />
-                </div>
-                <div className={s.swatches}>
-                  {COLOR_SAMPLE_PREVIEWS.map((sample) => (
-                    <button
-                      key={sample.name}
-                      type="button"
-                      onClick={() => setSelectedColorName(sample.name)}
-                      aria-pressed={selectedColorName === sample.name}
-                      className={s.swatch}>
-                      <span
-                        className={s.swatchChip}
-                        style={{
-                          background: sample.swatchImage ? `${sample.color} url(${sample.swatchImage}) center / cover` : sample.color,
-                        }}
-                      />
-                      <span>{sample.name}</span>
-                    </button>
-                  ))}
-                </div>
-                <p className={s.note}>
-                  사진과 화면 색상은 실제 샘플과 다를 수 있어 출장 방문 시 실물을 보고 선택하실 수 있습니다. 색상은 방문 실측 때 실물로 확인합니다. 먼저 사진 2장과 지역·교체 범위를 보내 예상 견적을 확인하세요.
-                </p>
-              </div>
-            </div>
-          </section>
+        <div id="sink-door-detail" className={activeTab === "detail" ? "block" : "hidden"}>
+          {/* 2026-12-24: 첫 화면 바로 아래에 시공 영상부터. 광고 랜딩은 광고 성과를 재는 동안 순서를 그대로 둔다 */}
+          {ad ? brothers : work}
+          {ad ? work : brothers}
 
           {/* 거대한 회색 영문 */}
           <Scrub className={`${s.marquee} ${s.marqueeBlue} ${bandSerif.variable}`} aria-hidden="true">

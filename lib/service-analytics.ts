@@ -3,13 +3,13 @@ export const SERVICE_IDS = [
   "kitchen", "repair", "leather", "sofa", "sink-door", "sangbujang", "habujang",
   "sink-top-crack", "sofa-sag", "fridge-cabinet", "rocheong", "restaurant-chair",
   "restaurant-sofa", "meeting-table", "dining-chair", "office-chair", "custom",
-  "door-fall", "hinge", "drawer-rail", "sofa-frame", "bed-frame", "table-leg", "sliding-door",
+  "door-fall", "hinge", "drawer-rail", "sofa-frame", "bed-frame", "table-leg", "sliding-door", "home",
 ] as const;
 export type ServiceId = typeof SERVICE_IDS[number];
 export const SECTION_IDS = [
   "hero", "service_overview", "regional_intro", "cases", "budget", "scope", "timeline",
   "colors", "materials", "photo_guide", "process", "warranty", "faq", "reviews",
-  "video", "contact", "services", "problems",
+  "video", "contact", "services", "problems", "founder", "ebook", "count", "articles", "events",
 ] as const;
 export type SectionId = typeof SECTION_IDS[number];
 // request = 자체 사진 접수 양식(/request)으로 가는 클릭

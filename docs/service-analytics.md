@@ -55,8 +55,10 @@ https://analytics.google.com/analytics/web/#/analysis/a294642617p417800664/edit/
 
 ## 실제 경로와 구간
 
-- `/kitchen/sink-door` → `sink-door`: hero → cases → budget → timeline → colors → materials → photo_guide → warranty → faq → contact → reviews
-- `/repair/sangbujang` → `sangbujang`: hero → budget → cases → scope → warranty → photo_guide → video → faq → contact
+- `/` → `home`: hero → services → cases → photo_guide → articles → reviews → video → events → contact (2026-12-24부터 기록)
+- `/kitchen/sink-door` → `sink-door`: hero → cases → colors → founder → ebook → budget → photo_guide → timeline → materials → warranty → video → faq → contact → reviews
+  - 광고 랜딩(`/landing/sink-door-swollen`, `/landing/sink-door-kitchen`)은 hero 다음이 founder → ebook → cases → colors 순서다.
+- `/repair/sangbujang` → `sangbujang`: hero → cases → founder → ebook → video → count → scope → warranty → photo_guide → faq → contact
 - `/repair/habujang` → `habujang`: hero → cases → scope → budget → photo_guide → faq → contact
 - `/repair/sink-top-crack` → `sink-top-crack`: hero → budget → cases → scope → warranty → photo_guide → faq → contact
 - `/sofa` → `sofa-sag`: hero → cases → scope → process → budget → video → faq → contact
@@ -67,6 +69,8 @@ https://analytics.google.com/analytics/web/#/analysis/a294642617p417800664/edit/
 - `/leather` → `leather`: hero → services
 - `/kitchen` → `kitchen`: hero → services
 - `/repair` → `repair`: hero → services
+
+2026-12-16부터 2026-12-24 배포 전까지 상부장·문짝·소파의 founder, ebook, count 칸은 허용 목록에 없어 기록되지 않았다. 이 기간의 hero 진행률은 실제보다 낮게 보이므로 앞뒤 기간과 바로 비교하지 않고, 같은 칸의 section_view로 비교한다.
 
 지역 파생 경로는 위 공유 템플릿의 대표 service_id를 사용한다. 비활성 /repair/sofa-sag, /leather/restaurant-sofa 대표 경로는 기존 설정상 404이고 신규로 활성화하지 않았다. 실제 소파 서비스는 /sofa → sofa-sag.
 

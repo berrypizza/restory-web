@@ -244,7 +244,71 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
         </div>
       </Scrub>
 
-      {/* 히어로 바로 아래: 리스토리 스튜디오 대표 · 공동대표 카드 + 대표 편지 (2026-12-16) */}
+      <LandingSections sections={[["upper-cases", "시공 사례"], ["upper-cost", "비용·작업 범위"], ["upper-faq", "자주 묻는 질문"]]} />
+
+      {/* 첫 화면 바로 아래: 실제 시공 사례 (2026-12-24, 대표 카드 위로 올림) */}
+      <section data-service-section="cases" id="upper-cases" className={`${s.section} ${s.videoLead}`}>
+        <div className={s.wrap}>
+          <div className={s.split}>
+            <TitleCard kicker="수리 전후" title="Before / After" />
+            <div className={s.glass}>
+              <RiseLines className={s.title} lines={["다시 제자리를 찾은 상부장"]} />
+              {/* 2026-12-16: 전후 사례는 사진 + 제목만. 지역 페이지에서만 지역 안내 한 줄 */}
+              {region && (
+                <p className={s.body}>
+                  {regionalCases.length > 0
+                    ? `${region} 지역에 공개된 실제 시공 사례 ${regionalCases.length}건 중 최근 작업을 먼저 보여드립니다.`
+                    : `${region} 지역에 공개된 사례가 아직 없어, 다른 지역의 실제 수리 사례를 참고로 보여드립니다.`}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className={s.caseList}>
+            {featuredCases.map((item, index) => (
+              <InView key={item.id} threshold={0.15}>
+                <article className={`${s.glass} ${s.workGlass} ${s.fade}`}>
+                  <Link href={`/cases/${item.id}`} className={s.work}>
+                    <div className={s.pairImg}>
+                      {[
+                        { label: "수리 전", src: item.beforeImg },
+                        { label: "수리 후", src: item.afterImg },
+                      ].map((photo) => (
+                        <figure key={photo.label}>
+                          <div className={`${s.workImg} ${index === 0 ? s.workImgWide : ""}`}>
+                            <Image
+                              src={photo.src}
+                              alt={`${item.title} ${photo.label}`}
+                              fill
+                              className="object-cover"
+                              style={index === 0 && item.id === "case-128" ? { transform: "scale(1.25)", transformOrigin: "45% 40%" } : undefined}
+                              sizes="(min-width: 768px) 480px, 50vw"
+                            />
+                            <span className={s.pairTag} data-after={photo.label === "수리 후" || undefined}>
+                              {photo.label}
+                            </span>
+                          </div>
+                        </figure>
+                      ))}
+                    </div>
+                    <div className={s.workMeta}>
+                      <h3 className={s.workTitle}>{item.title}</h3>
+                    </div>
+                  </Link>
+                </article>
+              </InView>
+            ))}
+          </div>
+          <div className={s.afterCard}>
+            <Link href={`/cases?cat=${encodeURIComponent("상부장 처짐")}`} className={s.arrowLink}>
+              상부장 처짐 사례 전체 보기
+              <Arrow />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* 리스토리 스튜디오 대표 · 공동대표 카드 + 대표 편지 (2026-12-16) */}
       <section data-service-section="founder" className={s.founderSection}>
         <div className={`${s.wrap} ${s.founderSplit}`}>
           {/* 대표 · 공동대표 카드 나란히 (2026-12-16) */}
@@ -346,7 +410,7 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
         </div>
       </section>
 
-      {/* 히어로 바로 아래: 실제 상부장 추락 현장 영상 (페이지에 바로 재생) */}
+      {/* 실제 상부장 추락 현장 영상 (페이지에 바로 재생) */}
       <section data-service-section="video" id="upper-video" className={`${s.section} ${s.videoLead}`}>
         <div className={s.wrap}>
           <h2 className={`${s.kicker} ${s.kickerLg}`}><span className={s.mark}>싱크대 상부장 추락 현장</span></h2>
@@ -367,70 +431,6 @@ export default function SangbujangLanding({ keyword }: { keyword?: string }) {
             <span className={s.grain} />
           </div>
         </div>
-
-        <LandingSections sections={[["upper-cases", "시공 사례"], ["upper-cost", "비용·작업 범위"], ["upper-faq", "자주 묻는 질문"]]} />
-
-        {/* 3. 사례 */}
-        <section data-service-section="cases" id="upper-cases" className={s.section}>
-          <div className={s.wrap}>
-            <div className={s.split}>
-              <TitleCard kicker="수리 전후" title="Before / After" />
-              <div className={s.glass}>
-                <RiseLines className={s.title} lines={["다시 제자리를 찾은 상부장"]} />
-                {/* 2026-12-16: 전후 사례는 사진 + 제목만. 지역 페이지에서만 지역 안내 한 줄 */}
-                {region && (
-                  <p className={s.body}>
-                    {regionalCases.length > 0
-                      ? `${region} 지역에 공개된 실제 시공 사례 ${regionalCases.length}건 중 최근 작업을 먼저 보여드립니다.`
-                      : `${region} 지역에 공개된 사례가 아직 없어, 다른 지역의 실제 수리 사례를 참고로 보여드립니다.`}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className={s.caseList}>
-              {featuredCases.map((item, index) => (
-                <InView key={item.id} threshold={0.15}>
-                  <article className={`${s.glass} ${s.workGlass} ${s.fade}`}>
-                    <Link href={`/cases/${item.id}`} className={s.work}>
-                      <div className={s.pairImg}>
-                        {[
-                          { label: "수리 전", src: item.beforeImg },
-                          { label: "수리 후", src: item.afterImg },
-                        ].map((photo) => (
-                          <figure key={photo.label}>
-                            <div className={`${s.workImg} ${index === 0 ? s.workImgWide : ""}`}>
-                              <Image
-                                src={photo.src}
-                                alt={`${item.title} ${photo.label}`}
-                                fill
-                                className="object-cover"
-                                style={index === 0 && item.id === "case-128" ? { transform: "scale(1.25)", transformOrigin: "45% 40%" } : undefined}
-                                sizes="(min-width: 768px) 480px, 50vw"
-                              />
-                              <span className={s.pairTag} data-after={photo.label === "수리 후" || undefined}>
-                                {photo.label}
-                              </span>
-                            </div>
-                          </figure>
-                        ))}
-                      </div>
-                      <div className={s.workMeta}>
-                        <h3 className={s.workTitle}>{item.title}</h3>
-                      </div>
-                    </Link>
-                  </article>
-                </InView>
-              ))}
-            </div>
-            <div className={s.afterCard}>
-              <Link href={`/cases?cat=${encodeURIComponent("상부장 처짐")}`} className={s.arrowLink}>
-                상부장 처짐 사례 전체 보기
-                <Arrow />
-              </Link>
-            </div>
-          </div>
-        </section>
 
         {/* 거대한 회색 영문 */}
         <Scrub className={s.marquee} aria-hidden="true">

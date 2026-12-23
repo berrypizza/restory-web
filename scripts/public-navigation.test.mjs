@@ -37,7 +37,7 @@ test("every internal full-menu link opens its advertised public page or anchor",
     assert.ok(doc.querySelector("h1"), href);
     if (url.hash) assert.ok(doc.getElementById(url.hash.slice(1)), href);
   }));
-  assert.ok(root.querySelector('#services a[href="/repair"]'));
+  assert.ok(root.querySelector('#services a[href="/repair/sangbujang"]'));
   assert.equal(root.querySelectorAll("main h1").length, 1);
 });
 
