@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyEntry, cleanPath, describePage, isBot, isCountedPath, packEntry, SOURCE_LABEL, unpackEntry } from "../lib/funnel.ts";
+import { classifyEntry, cleanPath, describePage, isBot, isCountedPath, isLinkCheck, packEntry, SOURCE_LABEL, unpackEntry } from "../lib/funnel.ts";
 import { youtubeLinkTarget, youtubeName } from "../lib/youtube-links.ts";
 
 const PHONE = "Mozilla/5.0 (Linux; Android 15; SM-S938N) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36";
@@ -100,4 +100,23 @@ test("이미 퍼진 유튜브 주소도 유튜브로 센다", () => {
   assert.equal(from("", "https://youtu.be/"), "youtube");
   // 유튜브 손님용 '서비스 찾기' 창에서 고른 주소는 새로 들어온 길이 아니다
   assert.equal(from("?utm_source=youtube&utm_medium=problem_finder&utm_campaign=choice_sangbujang", "https://www.youtube.com/"), "direct");
+});
+
+test("유튜브에 링크를 저장할 때 구글이 열어 보는 건 세지 않는다", () => {
+  const PC = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36";
+  const video = "?utm_source=youtube&utm_medium=video&utm_campaign=door-1222";
+  const check = (referrer, search = video, userAgent = PC) => isLinkCheck({ search, referrer, userAgent });
+  assert.equal(check("https://www.google.com/"), true);
+  assert.equal(check("https://google.com"), true);
+  // 진짜 유튜브 손님: PC, 휴대폰 웹, 안드로이드 앱, 이전 사이트가 비어 있는 앱
+  assert.equal(check("https://www.youtube.com/"), false);
+  assert.equal(check("https://m.youtube.com/", video, PHONE), false);
+  assert.equal(check("android-app://com.google.android.youtube/", video, PHONE), false);
+  assert.equal(check("android-app://com.google.android.youtube/"), false);
+  assert.equal(check(""), false);
+  assert.equal(check("https://www.google.com/", video, PHONE), false);
+  // 구글에서 검색해 온 손님, 다른 꼬리표
+  assert.equal(check("https://www.google.com/", ""), false);
+  assert.equal(check("https://www.google.com/", "?utm_source=ig&utm_medium=social"), false);
+  assert.equal(check("https://www.google.com/", "?utm_source=google&utm_medium=cpc"), false);
 });

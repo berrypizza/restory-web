@@ -1,6 +1,6 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import {
-  cleanPath, isCountedPath, isGoal, isVisitorId, packEntry, SOURCE_COOKIE_NAME, SOURCE_COOKIE_SECONDS,
+  cleanPath, isCountedPath, isGoal, isLinkCheck, isVisitorId, packEntry, SOURCE_COOKIE_NAME, SOURCE_COOKIE_SECONDS,
 } from "@/lib/funnel";
 import { countsAsCustomer, entryOf, recordVisit } from "@/lib/funnel-record";
 
@@ -22,7 +22,10 @@ export async function POST(request: NextRequest) {
   const path = cleanPath(text(input.path, 1000));
   if (!isCountedPath(path)) return done;
 
-  const { entry, fresh } = entryOf(request, text(input.search, 2000), text(input.referrer, 1000));
+  const search = text(input.search, 2000), referrer = text(input.referrer, 1000);
+  // 상담 버튼까지 누르면 사람으로 보고 센다
+  if (!goal && isLinkCheck({ search, referrer, userAgent: request.headers.get("user-agent") ?? "" })) return done;
+  const { entry, fresh } = entryOf(request, search, referrer);
   const visitor = input.visitor;
   after(() => recordVisit({ visitor, entry, path, goal }));
   // 상담 버튼 신호는 새로 들어온 게 아니다. 안에서 옮겨 다니며 꼬리표가 사라진 주소로 처음 온 길을 덮지 않는다

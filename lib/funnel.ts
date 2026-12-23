@@ -123,6 +123,16 @@ export function unpackEntry(value: string | undefined): Entry | null {
 const BOT = /(?<!cu)bot(?:\b|\/)|crawl|spider|slurp|externalhit|externalagent|scrap|slackbot|discordbot|whatsapp|telegram|headless|curl|wget|python|httpclient|okhttp|node-fetch|undici|axios|go-http|java\/|yeti|daumoa|googleother|google-|inspectiontool|lighthouse|pagespeed|ptst|validator|feedfetcher/i;
 export const isBot = (userAgent: string) => !userAgent || BOT.test(userAgent);
 
+/**
+ * 유튜브에 링크를 저장하면 구글이 그 링크를 PC 브라우저로 여러 번 열어 본다 (2026-12-22 하루에 36번). 로봇 이름표가 없어 isBot 에 안 걸린다.
+ * 진짜 손님은 youtube.com 이나 유튜브 앱에서 오거나 이전 사이트가 비어 있다. google.com 에서 오지 않는다.
+ */
+export function isLinkCheck(input: { search: string; referrer: string; userAgent: string }) {
+  return sourceByName(new URLSearchParams(input.search).get("utm_source") ?? "") === "youtube" &&
+    /^https?:\/\/(www\.)?google\.[a-z.]+(\/|$)/i.test(input.referrer) &&
+    !/Mobi|Android|iPhone|iPad/i.test(input.userAgent);
+}
+
 export const isVisitorId = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
 
