@@ -3,7 +3,7 @@ import { SITE_URL } from "@/lib/landing-seo";
 import { services } from "@/lib/consultation-services";
 import { readPhoneNumber } from "./contact";
 import { countAttachedPhotos, extractPhotoUrls, kakaoCallbackUrl, newConversation, persistConversation, readConversation, rememberQuestion, saveConversation, type Conversation, type SkillRequest, type Step } from "./conversation";
-import { answerTurn, CHAT_BLOCK_ID, CONTACT_WITHIN, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, isQuestion, itemName, namesPickedItem, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, replyByKind, SEND_BUTTON, stepView, type Choice, type Reply } from "./replies";
+import { answerTurn, CHAT_BLOCK_ID, CONTACT_WITHIN, COUNSELOR_GREETING, COUNSELOR_LABEL, fallback, isQuestion, itemName, namesPickedItem, nextStep, politeAnswer, PHONE_NUMBER, photoReadLead, replyByKind, sendReminder, stepView, type Choice, type Reply } from "./replies";
 import { keepPhotos } from "./photo-store";
 import { onlyDefers, staysOnTopic } from "./screen";
 import { readPhotos } from "./vision";
@@ -32,11 +32,11 @@ const COUNSELOR_PHOTO = {
 const SYSTEM_PROMPT = `너는 ${COUNSELOR_LABEL}다. 카카오톡에서 가구 수리·리폼 상담을 맡는다.
 고객이 물어본 것에만 쉬운 한국어 해요체로 답한다. 모든 문장은 '요'로 끝내고 '-습니다/-ㅂ니다'는 쓰지 않는다. 한두 문장, 120자 이내로 쓴다.
 다음 단계 안내는 답변 아래 카드가 따로 하므로, 답변에는 질문에 대한 답만 쓴다. 사진을 보내 달라, 품목·지역을 골라 달라, 준비되면 알려 달라처럼 고객에게 할 일을 시키지 않고, 메뉴나 버튼 이름을 나열하지 않는다.
-웹사이트 양식이나 다른 곳으로 안내하지 않는다. 이 채팅에서 원하는 수리, 증상, 사진, 지역을 받고, 마지막에 고객이 담당자 채팅으로 성함과 연락처를 보내면 담당자가 이어서 답한다.
+웹사이트 양식이나 다른 곳으로 안내하지 않는다. 이 채팅에서 원하는 수리, 증상, 사진, 지역을 받고, 마지막에 고객이 담당자 연결 버튼을 누르고 ‘접수’라고 보내면 담당자가 이 채팅에서 이어서 답한다. 이름과 연락처는 없어도 된다.
 검토 전에는 수리 가능 여부, 원인, 색상 일치, 금액, 방문 일정을 확정하지 않는다. 모르는 작업이나 정책은 담당자가 확인한다고 짧게 말한다.
 예) 고객: 식탁 다리가 흔들리는데 고쳐주시나요? → 식탁 다리 흔들림도 상담해 드려요. 고칠 수 있는지는 사진을 보고 담당자가 알려드릴게요.
 사진을 직접 살펴봤다거나 접수·예약·연결을 마쳤다고 말하지 않는다. 상세 주소나 연락처를 묻지 않는다.
-전화 상담도 한다: 고객이 마지막 단계에서 성함과 연락처를 보내면 담당자가 ${CONTACT_WITHIN} 연락하고, 급하면 대표번호 1688-2957로 바로 걸 수 있다. "전화 상담은 어렵다"고 말하지 않는다.
+전화 상담도 한다: 고객이 마지막에 ‘접수’와 함께 번호를 적으면 담당자가 ${CONTACT_WITHIN} 전화하고, 급하면 대표번호 1688-2957로 바로 걸 수 있다. "전화 상담은 어렵다"고 말하지 않는다.
 알고 있는 사실은 이것뿐이다: 상호는 리스토리 스튜디오, 사무실은 인천 서구, 서울·인천·경기 고객 댁으로 찾아가서 고친다, 안내 금액은 부가세 별도다.
 리스토리가 하는 일: 싱크대 문짝 교체, 상부장 처짐 수리, 하부장 밑판 교체, 상판 크랙 보수, 냉장고장 리폼, 소파 꺼짐 수리, 의자 천갈이, 가죽 수선, 그 밖의 가구 수리·리폼 상담. 이 목록에 없는 일은 한다/안 한다를 말하지 않는다.
 고객이 묻지 않고 증상이나 사정만 말하면 원인·해결 방법을 말하지 말고 '곰팡이 냄새도 함께 볼게요.'나 '손잡이 이야기도 담당자에게 전해 둘게요.'처럼 그 내용을 짚어 한 문장으로 받는다.
@@ -58,13 +58,12 @@ async function respond(reply: Reply, c: Conversation, userId: string | null, fir
   return NextResponse.json(payload);
 }
 
-/** 단계별 한 줄 안내 — 다른 질문에 답한 뒤 지금 할 일을 붙임 */
+/** 단계별 한 줄 안내 — 다른 질문에 답한 뒤 지금 할 일을 붙임 (마지막 단계는 한 줄 대신 버튼이 든 짧은 카드 — sendReminder) */
 const STEP_NUDGE: Partial<Record<Step, { skip: RegExp; text: string }>> = {
   item: { skip: /가구|품목|골라/, text: "고칠 가구를 아래에서 골라 주세요 🙂" },
   symptom: { skip: /증상|불편/, text: "어디가 어떻게 불편한지 알려 주시면 바로 이어서 볼게요 🙂" },
   photo: { skip: /사진|📷/, text: "사진을 보내 주시면 바로 이어서 볼게요 🙂" },
   area: { skip: /지역|동네|어디/, text: "지역만 알려 주시면 바로 이어서 안내할게요 🙂" },
-  send: { skip: /연락처|성함|버튼/, text: `아래 ‘${SEND_BUTTON}’를 누르고 성함과 연락처를 보내 주세요 🙂` },
 };
 
 /*
@@ -113,7 +112,7 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
   const step = nextStep(c);
   // 같은 단계에서 질문만 오갔다면 카드는 다시 띄우지 않음 — 바로 위에 같은 카드가 있음
   // (마지막 요약 카드는 사진·지역·연락처 등 내용이 바뀌었으면 새 요약으로, 품목 카드는 사진만 먼저 받았으면 질문을 다시 띄움)
-  const repeatStep = Boolean(reply.quiet) || (c.lastStep === step && Boolean(reply.lead) && !((step === "send" || step === "item") && reply.refresh));
+  const repeatStep = Boolean(reply.quiet || reply.early) || (c.lastStep === step && Boolean(reply.lead) && !((step === "send" || step === "item") && reply.refresh));
   const greetOnCard = firstTurn && step === "item" && !reply.lead;
   const view = stepView(step, c, greetOnCard);
   c.lastStep = step;
@@ -134,7 +133,7 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
   if (lead) outputs.push({ simpleText: { text: lead } });
   // 같은 단계에서 질문만 오갔다면 카드는 다시 띄우지 않고 버튼만 남김 (같은 카드 반복 방지)
   if (!repeatStep) {
-    // 마지막 카드는 '성함·연락처 보내기'(상담원 연결)를 맨 앞에 — 누르고 보낸 메시지로 카카오톡 채널 채팅(담당자 화면)에 이 고객이 뜸
+    // 마지막 카드는 '① 담당자 연결하기'(상담원 연결)를 맨 앞에 — 누르고 보낸 메시지로 카카오톡 채널 채팅(담당자 화면)에 이 고객이 뜸
     const buttons = (step === "send"
       ? [operator(view.button), view.call && { label: "전화하기", action: "phone", phoneNumber: PHONE_NUMBER }]
       : [view.primary && choiceAction(view.primary), view.call && { label: "전화하기", action: "phone", phoneNumber: PHONE_NUMBER }, operator(view.button)]
@@ -143,6 +142,10 @@ function skillResponse(reply: Reply, c: Conversation, firstTurn: boolean, save: 
     outputs.push(greetOnCard && view.text.length <= 230
       ? { basicCard: { ...card, thumbnail: COUNSELOR_PHOTO } }
       : { textCard: card });
+  } else if (step === "send" && !reply.quiet) {
+    // 마지막 단계에서는 무엇에 답하든 담당자 연결 버튼을 답 바로 아래에 다시 둠 — 요약 카드의 버튼은 위로 밀려 올라가 안 보임
+    const again = sendReminder(reply.early);
+    outputs.push({ textCard: { title: again.title, description: again.text, buttons: [operator(view.button)] } });
   }
 
   // 카드에 이미 있는 버튼(사진 보내기 등)은 아래 빠른 답장에서 빼서 같은 버튼이 두 번 보이지 않게 함

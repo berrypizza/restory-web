@@ -22,7 +22,7 @@ export type SkillRequest = Attachments & {
 // (📷 사진 보내기 플러그인 사진은 채팅에 안 남아서 챗봇이 받은 사진을 우리 저장소에 옮겨 답에 다시 띄움 — photo-store.ts)
 // 고객이 직접 쓴 말은 AI 답이 고객 말에서 벗어나지 않았는지 볼 때 쓰려고 최근 4개(숫자는 가림)만 잠시 들고 있음.
 export type Item = Service | "other";
-/** 원하는 수리(품목) → 증상 → 사진 2장 → 지역 → 상담원 연결 뒤 성함·연락처 보내기 */
+/** 원하는 수리(품목) → 증상 → 사진 2장 → 지역 → 상담원 연결 뒤 ‘접수’ 보내기 */
 export type Step = "item" | "symptom" | "photo" | "area" | "send";
 export type Conversation = {
   service: Item | null;
