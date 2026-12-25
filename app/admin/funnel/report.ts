@@ -54,6 +54,7 @@ export const channelOf = (source: string): Channel => (isSource(source) ? CHANNE
 
 const TAG_LABEL: Record<string, string> = {
   reel_pov_install: "릴스 · 문짝 설치",
+  reel_4years_door: "릴스 · 4년째 문짝",
   b_swollen_door_mz: "카드뉴스 · 물먹은 문짝",
   e2_daily_kitchen_mz: "카드뉴스 · 매일 보는 주방",
   link_in_bio: "프로필 링크",
